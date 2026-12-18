@@ -1,6 +1,7 @@
 ﻿# Binaries & Compiler artifacts
 *.exe
 *.obj
+*.res
 *.pdb
 *.idb
 *.ilk
