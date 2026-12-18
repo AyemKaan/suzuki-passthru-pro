@@ -22,6 +22,10 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 
+#define IDI_APPICON     101
+#define IDR_INDEX_HTML  201
+#define IDR_FAVICON_ICO 202
+
 // --- J2534 Definitions ---
 typedef long (__stdcall *pfnPassThruOpen)(void* pName, unsigned long* pDeviceId);
 typedef long (__stdcall *pfnPassThruClose)(unsigned long deviceId);
@@ -2473,13 +2477,37 @@ ProcedureResult AutoDetectSuzukiVehicle() {
     return res;
 }
 
+std::string GetExeDir() {
+    char pathBuf[MAX_PATH] = {0};
+    DWORD len = GetModuleFileNameA(nullptr, pathBuf, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return ".";
+    std::string fullPath(pathBuf, len);
+    size_t slash = fullPath.find_last_of("\\/");
+    return (slash == std::string::npos) ? "." : fullPath.substr(0, slash);
+}
+
+std::string LoadEmbeddedResource(int resId) {
+    HRSRC hRes = FindResourceA(nullptr, MAKEINTRESOURCEA(resId), RT_RCDATA);
+    if (!hRes) return "";
+    HGLOBAL hData = LoadResource(nullptr, hRes);
+    if (!hData) return "";
+    DWORD size = SizeofResource(nullptr, hRes);
+    const char* ptr = static_cast<const char*>(LockResource(hData));
+    if (!ptr || size == 0) return "";
+    return std::string(ptr, size);
+}
+
 std::string LoadHtmlPage() {
-    std::ifstream f("index.html");
+    std::string exeHtml = GetExeDir() + "\\index.html";
+    std::ifstream f(exeHtml, std::ios::binary);
+    if (!f.is_open()) f.open("index.html", std::ios::binary);
     if (f.is_open()) {
         std::stringstream buffer;
         buffer << f.rdbuf();
         return buffer.str();
     }
+    std::string embedded = LoadEmbeddedResource(IDR_INDEX_HTML);
+    if (!embedded.empty()) return embedded;
     return "<html><body><h2>Suzuki Diagnostic Server Running</h2></body></html>";
 }
 
@@ -2525,6 +2553,20 @@ void HandleClient(SOCKET clientSock) {
     if (method == "GET" && (path == "/" || path == "/index.html")) {
         contentType = "text/html; charset=utf-8";
         body = LoadHtmlPage();
+    }
+    else if (method == "GET" && path == "/favicon.ico") {
+        contentType = "image/x-icon";
+        body = LoadEmbeddedResource(IDR_FAVICON_ICO);
+        if (body.empty()) {
+            std::ifstream ico(GetExeDir() + "\\suzuki_diag_server.ico", std::ios::binary);
+            if (!ico.is_open()) ico.open("suzuki_diag_server.ico", std::ios::binary);
+            if (ico.is_open()) {
+                std::ostringstream data;
+                data << ico.rdbuf();
+                body = data.str();
+            }
+        }
+        if (body.empty()) statusCode = 404;
     }
     else if (method == "GET" && path == "/discovery-plan.js") {
         contentType = "application/javascript; charset=utf-8";
@@ -3398,6 +3440,7 @@ int main(int argc, char** argv)
         std::cout << "DB identity, numeric, support, computed, utility, active test, security and capture checks passed; no hardware opened" << std::endl;
         return 0;
     }
+    SetConsoleTitleA("Suzuki PassThru Pro J2534");
     std::cout << "=======================================================" << std::endl;
     std::cout << " Suzuki PassThru Pro (J2534 Diagnostic Suite)         " << std::endl;
     std::cout << " Lead Engineer: Ayem Kaan Yildirim                    " << std::endl;
@@ -3405,6 +3448,32 @@ int main(int argc, char** argv)
     std::cout << " Verified on Grand Vitara 1.9 DDiS. Other models exper." << std::endl;
     std::cout << " Professional CAN & K-Line Profiles + Device Selector  " << std::endl;
     std::cout << "=======================================================" << std::endl;
+
+    int serverPort = 8890;
+    bool autoOpenBrowser = true;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg(argv[i]);
+        if (arg == "--no-browser") {
+            autoOpenBrowser = false;
+        } else if (!arg.empty() && arg[0] != '-') {
+            int customPort = std::atoi(arg.c_str());
+            if (customPort > 1024 && customPort < 65535) {
+                serverPort = customPort;
+            }
+        }
+    }
+
+    std::string mutexName = "Local\\SuzukiPassThruProServer_" + std::to_string(serverPort);
+    HANDLE hInstanceMutex = CreateMutexA(nullptr, TRUE, mutexName.c_str());
+    if (hInstanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        std::string existingUrl = "http://127.0.0.1:" + std::to_string(serverPort);
+        std::cout << "[*] Suzuki PassThru Pro is already running -> " << existingUrl << std::endl;
+        if (autoOpenBrowser) {
+            ShellExecuteA(nullptr, "open", existingUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+        CloseHandle(hInstanceMutex);
+        return 0;
+    }
 
     if (!g_diag.Init()) {
         auto devs = EnumerateJ2534Devices();
@@ -3416,24 +3485,21 @@ int main(int argc, char** argv)
     }
     std::cout << "[+] Active J2534: " << g_diag.activeDeviceName << " (" << g_diag.activeDllPath << ")" << std::endl;
 
-    int serverPort = 8890;
-    if (argc >= 2 && argv[1][0] != '-') {
-        int customPort = std::atoi(argv[1]);
-        if (customPort > 1024 && customPort < 65535) {
-            serverPort = customPort;
-        }
-    }
-
     WSADATA wsa;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 1;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        if (hInstanceMutex) CloseHandle(hInstanceMutex);
+        return 1;
+    }
 
     SOCKET serverSock = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in serverAddr = {0};
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    int opt = 1;
-    setsockopt(serverSock, SOL_SOCKET, SO_REUSEADDR, (char*)&opt, sizeof(opt));
+#ifdef SO_EXCLUSIVEADDRUSE
+    int exclusiveOpt = 1;
+    setsockopt(serverSock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (char*)&exclusiveOpt, sizeof(exclusiveOpt));
+#endif
 
     bool bound = false;
     for (int p = serverPort; p < serverPort + 10; ++p) {
@@ -3449,11 +3515,17 @@ int main(int argc, char** argv)
         std::cerr << "[-] Port " << serverPort << " (ve araligi) mesgul, lutfen acik olan diger sunuculari kapatin." << std::endl;
         closesocket(serverSock);
         WSACleanup();
+        if (hInstanceMutex) CloseHandle(hInstanceMutex);
         return 1;
     }
 
     listen(serverSock, 10);
-    std::cout << "[+] Suzuki Professional Interface Ready -> http://127.0.0.1:" << serverPort << std::endl;
+    std::string appUrl = "http://127.0.0.1:" + std::to_string(serverPort);
+    std::cout << "[+] Suzuki Professional Interface Ready -> " << appUrl << std::endl;
+    if (autoOpenBrowser) {
+        std::cout << "[+] Opening diagnostic interface in default browser..." << std::endl;
+        ShellExecuteA(nullptr, "open", appUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
 
     while (true) {
         sockaddr_in clientAddr;
@@ -3468,5 +3540,6 @@ int main(int argc, char** argv)
 
     closesocket(serverSock);
     WSACleanup();
+    if (hInstanceMutex) CloseHandle(hInstanceMutex);
     return 0;
 }
