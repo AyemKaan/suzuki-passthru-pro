@@ -2497,7 +2497,13 @@ std::string LoadEmbeddedResource(int resId) {
     return std::string(ptr, size);
 }
 
+bool g_useExternalHtml = false;
+
 std::string LoadHtmlPage() {
+    if (!g_useExternalHtml) {
+        std::string embedded = LoadEmbeddedResource(IDR_INDEX_HTML);
+        if (!embedded.empty()) return embedded;
+    }
     std::string exeHtml = GetExeDir() + "\\index.html";
     std::ifstream f(exeHtml, std::ios::binary);
     if (!f.is_open()) f.open("index.html", std::ios::binary);
@@ -3455,6 +3461,8 @@ int main(int argc, char** argv)
         std::string arg(argv[i]);
         if (arg == "--no-browser") {
             autoOpenBrowser = false;
+        } else if (arg == "--external-html") {
+            g_useExternalHtml = true;
         } else if (!arg.empty() && arg[0] != '-') {
             int customPort = std::atoi(arg.c_str());
             if (customPort > 1024 && customPort < 65535) {

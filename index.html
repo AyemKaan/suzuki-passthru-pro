@@ -613,7 +613,6 @@ tr:hover td{background:#e0f2fe}
   </footer>
 </div>
 
-<script src="/discovery-plan.js"></script>
 <script>
 'use strict';
 const dictionary={
@@ -1441,14 +1440,14 @@ $('profileSelect').onchange=()=>operation(async()=>{
 let modelRecords=[];
 let discoveryCatalog=null,lastIdentity=null;
 async function showDiscoveryPlan(){
-  if(!lastIdentity)return;
+  if(!lastIdentity || typeof buildDiscoveryPlan!=='function')return;
   try{
     if(!discoveryCatalog)discoveryCatalog=await api('/api/catalog/discovery.json','GET',null,15000);
     let output=$('discoveryPlan');
     if(!output){output=document.createElement('pre');output.id='discoveryPlan';$('identityPanel').append(output)}
     const plan=buildDiscoveryPlan(discoveryCatalog,lastIdentity,modelSelections);
     output.textContent=(lang==='tr'?'DB keşif planı — modüller bulunmuş/doğrulanmış değildir.':'DB discovery plan — modules are not detected or verified.')+'\n'+JSON.stringify({listIds:plan.listIds,genericKey:plan.genericKey,vehicleVerified:false,modules:plan.modules.map(m=>({baseId:m.baseId,name:m.name,toolkit:m.toolkit,order:m.element.order,sourceLists:m.sourceLists}))},null,2);
-  }catch(e){setActivity(e.message)}
+  }catch{}
 }
 
 const modelSelections=new Map();
