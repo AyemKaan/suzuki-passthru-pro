@@ -75,8 +75,8 @@ All 5 core functional modules have been captured directly from the live applicat
 
 **Suzuki PassThru Pro** is a standalone, high-performance diagnostic suite specifically engineered for Suzuki vehicles using any compliant **SAE J2534 PassThru** interface (MongoosePro JLR/Toyota, Scanmatik 2 Pro, Tactrix OpenPort 2.0, VCX SE, Chipsoft, etc.).
 
-- **Standalone Native Core:** Compiled into a single 32-bit Windows executable (`suzuki_diag_server.exe`) with zero external runtime dependencies.
-- **Embedded Web Dashboard:** Responsive single-screen interface (`index.html`) with English set as permanent default and instant one-click Turkish localization.
+- **100% Single-File Standalone EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), custom icon, all OEM diagnostic databases, and static C++ runtime embedded directly inside — copy the `.exe` anywhere (e.g. Desktop) and run with zero external files or runtime dependencies.
+- **Embedded Web Dashboard:** Responsive single-screen interface served directly from inside the executable, with English set as permanent default and instant one-click Turkish localization.
 - **Multi-Protocol Engine:** Synchronous support for **CAN (500 kbps)**, **K-Line Pin 7 (ISO 14230-4 Fast Init @ 10,400 baud)**, and **UDS (ISO 14229)** with automatic bus arbitration and fallback.
 
 ---
@@ -177,17 +177,17 @@ Download the standalone portable release archive directly from this repository:
 - **Download Ready-to-Run Package:** [Suzuki PassThru Pro v2.28.01 (BETA Release)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/tag/v2.28.01-beta)
 
 **Setup Steps:**
-1. Extract the downloaded `.zip` file into any local directory.
+1. Download `suzuki_diag_server.exe` directly (or extract it from the `.zip` archive) — you can place the single `.exe` file anywhere (e.g., on your Desktop), no other files are required.
 2. Connect your SAE J2534 PassThru interface to your computer's USB port and the car's OBD-II port.
 3. Turn the vehicle's **Ignition ON** (engine stopped for calibrations/coding; engine idling for live sensor streaming).
 4. Double-click `suzuki_diag_server.exe`.
-5. The diagnostic dashboard will automatically open in your default browser at `http://127.0.0.1:8890` (use `--no-browser` if you want to start headless).
+5. The diagnostic dashboard will automatically open in your default browser at `http://127.0.0.1:8890` (use `--no-browser` to start headless).
 6. Select your detected J2534 interface from the dropdown list and click **Connect**.
 
 ### 2. Standalone Architecture & Distribution
-- **Zero External Runtimes:** No Python, Node.js, .NET runtime, or web server installation required.
-- **Embedded Web Server:** High-speed native C++ HTTP & WebSocket server handling all ISO PassThru frame arbitration internally.
-- **Client Interface:** Single-page responsive dashboard (`index.html`) running locally with zero internet dependency.
+- **100% Single-File Portable EXE:** No Python, Node.js, .NET runtime, external HTML/JS files, or web server installation required — everything is compiled/embedded inside `suzuki_diag_server.exe`.
+- **Embedded Web Server:** High-speed native C++ HTTP server handling all ISO PassThru frame arbitration internally.
+- **Client Interface:** Single-page responsive dashboard embedded inside the EXE (`RCDATA`) running locally with zero internet dependency.
 - **Licensing:** Distributed under the terms of [`LICENSE.md`](LICENSE.md) for personal vehicle diagnostic evaluation.
 
 ---
