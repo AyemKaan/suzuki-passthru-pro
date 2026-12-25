@@ -530,12 +530,21 @@ public:
         if (txId > 0x7FF || rxId > 0x7FF) return false;
         if (!ConnectDeviceLocked()) return false;
 
-        if (ptConnect(devId, ISO15765, 0, 500000, &outCh) != 0) return false;
+        long connRet = ptConnect(devId, ISO15765, 0, 500000, &outCh);
+        if (connRet != 0) {
+            char errBuf[256] = {};
+            if (ptGetErr) ptGetErr(errBuf);
+            std::cerr << "[-] J2534 ISO15765 PassThruConnect failed (ret=" << connRet
+                      << ", tx=0x" << std::hex << txId << ", rx=0x" << rxId << std::dec
+                      << "): " << errBuf << std::endl;
+            return false;
+        }
 
         PASSTHRU_MSG maskMsg = {0}, patternMsg = {0}, flowMsg = {0};
         maskMsg.ProtocolID = patternMsg.ProtocolID = flowMsg.ProtocolID = ISO15765;
+        maskMsg.TxFlags = patternMsg.TxFlags = flowMsg.TxFlags = 0x00000040; // ISO15765_FRAME_PAD
         maskMsg.DataSize = patternMsg.DataSize = flowMsg.DataSize = 4;
-        maskMsg.Data[0] = 0xFF; maskMsg.Data[1] = 0xFF; maskMsg.Data[2] = 0x07; maskMsg.Data[3] = 0xFF;
+        maskMsg.Data[0] = 0xFF; maskMsg.Data[1] = 0xFF; maskMsg.Data[2] = 0xFF; maskMsg.Data[3] = 0xFF;
 
         patternMsg.Data[0] = (unsigned char)((rxId >> 24) & 0xFF);
         patternMsg.Data[1] = (unsigned char)((rxId >> 16) & 0xFF);
@@ -547,7 +556,18 @@ public:
         flowMsg.Data[2] = (unsigned char)((txId >> 8) & 0xFF);
         flowMsg.Data[3] = (unsigned char)(txId & 0xFF);
 
-        if (ptStartFilter(outCh, FLOW_CONTROL_FILTER, &maskMsg, &patternMsg, &flowMsg, &outFilterId) != 0) {
+        long filtRet = ptStartFilter(outCh, FLOW_CONTROL_FILTER, &maskMsg, &patternMsg, &flowMsg, &outFilterId);
+        if (filtRet != 0) {
+            // Compatibility fallback for adapters that reject TxFlags on FLOW_CONTROL_FILTER messages
+            maskMsg.TxFlags = patternMsg.TxFlags = flowMsg.TxFlags = 0;
+            filtRet = ptStartFilter(outCh, FLOW_CONTROL_FILTER, &maskMsg, &patternMsg, &flowMsg, &outFilterId);
+        }
+        if (filtRet != 0) {
+            char errBuf[256] = {};
+            if (ptGetErr) ptGetErr(errBuf);
+            std::cerr << "[-] J2534 ISO15765 PassThruStartMsgFilter failed (ret=" << filtRet
+                      << ", tx=0x" << std::hex << txId << ", rx=0x" << rxId << std::dec
+                      << "): " << errBuf << std::endl;
             ptDisconnect(outCh);
             outCh = 0;
             return false;
@@ -582,7 +602,12 @@ public:
 
         unsigned long numMsgs = 1;
         long ret = ptWrite(channelId, &txMsg, &numMsgs, timeoutMs);
-        if (ret != 0 || numMsgs == 0) return false;
+        if (ret != 0 || numMsgs == 0) {
+            std::cerr << "[-] J2534 ISO15765 PassThruWriteMsgs failed (ret=" << ret
+                      << ", numMsgs=" << numMsgs
+                      << ", tx=0x" << std::hex << txId << std::dec << ")" << std::endl;
+            return false;
+        }
 
         auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
         while (std::chrono::steady_clock::now() < deadline) {
@@ -1420,10 +1445,11 @@ std::string ScanDTCsForModule(const ModuleDef& mod, std::vector<DTCEntry>& dtcLi
                 sessionOk = true;
             }
             gotAnyFrame = gotAnyFrame || !resp.empty();
-            if (!sessionOk && gotAnyFrame) {
-                if (scope.Transact({0x10, 0x81}, resp, 220) && resp.size() >= 2 && resp[0] == 0x50) sessionOk = true;
-                else if (scope.Transact({0x10, 0x03}, resp, 220) && resp.size() >= 2 && resp[0] == 0x50) sessionOk = true;
-                else if (scope.Transact({0x18, 0x00, 0xFF, 0x00}, resp, 250) && resp.size() >= 2 && resp[0] == 0x58) sessionOk = true;
+            if (!sessionOk && (tx == 0x7E0 || tx >= 0x700 || gotAnyFrame)) {
+                if (scope.Transact({0x10, 0x03}, resp, 220) && resp.size() >= 2 && resp[0] == 0x50) sessionOk = true;
+                else if ((tx == 0x7E0 || gotAnyFrame) && scope.Transact({0x10, 0x81}, resp, 220) && resp.size() >= 2 && resp[0] == 0x50) sessionOk = true;
+                else if (tx == 0x7E0 && scope.Transact({0x1A, 0x8A}, resp, 220) && resp.size() >= 2 && resp[0] == 0x5A) sessionOk = true;
+                else if (gotAnyFrame && scope.Transact({0x18, 0x00, 0xFF, 0x00}, resp, 250) && resp.size() >= 2 && resp[0] == 0x58) sessionOk = true;
             }
         }
         if (!sessionOk) return false;
@@ -2446,16 +2472,24 @@ ProcedureResult AutoDetectSuzukiVehicle() {
         }
         g_identityMatch = match;
         g_activeProfileId = probe.target ? "suzuki_kline" : "suzuki_can";
+        auto isGrandVitaraRecord = [](const DbIdentityRecord* rec) -> bool {
+            if (!rec) return false;
+            std::string combined = std::string(rec->model ? rec->model : "") + " " + std::string(rec->name ? rec->name : "");
+            std::transform(combined.begin(), combined.end(), combined.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            return combined.find("GRAND VITARA") != std::string::npos;
+        };
         if (match.exact()) {
             const auto* record = match.candidates[0];
             g_detectedVehicleDesc = record->model[0] ? record->model : record->name;
             if (probe.base == 93) g_activeProfileId = "gv_jb419d";
+            else if (probe.base == 41 && isGrandVitaraRecord(record)) g_activeProfileId = "gv_petrol";
             res.success = true;
             res.message = "One ECU DB record matched; vehicle profile identified: " + g_detectedVehicleDesc;
         } else if (match.activeCandidate() != nullptr) {
             const auto* record = match.activeCandidate();
             g_detectedVehicleDesc = std::string("User-selected candidate: ") + (record->model[0] ? record->model : record->name);
             if (probe.base == 93) g_activeProfileId = "gv_jb419d";
+            else if (probe.base == 41 && isGrandVitaraRecord(record)) g_activeProfileId = "gv_petrol";
             res.success = true;
             res.message = "Active candidate selected: " + g_detectedVehicleDesc;
         } else if (match.generic) {
