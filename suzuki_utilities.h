@@ -359,6 +359,10 @@ inline bool IsValidTransponderIdResp(const std::vector<unsigned char>& r) {
     return anyNonZero && !allFf;
 }
 
+inline bool IsSessionServiceUnsupportedResp(const std::vector<unsigned char>& r) {
+    return r.size() >= 3 && r[0] == 0x7F && r[1] == 0x10 && (r[2] == 0x11 || r[2] == 0x12);
+}
+
 inline ProcedureResult ExecuteHexSequenceOnBase(
     int baseId,
     const std::string& label,
@@ -450,14 +454,29 @@ inline ProcedureResult ExecuteHexSequenceOnBase(
             bool sessRx = canScope.Transact(sessCmd, resp, 350);
             if (!resp.empty()) anyCanRx = true;
             bool sessOk = sessRx && !resp.empty() && resp[0] == 0x50;
+            bool sessionOpened = sessOk;
+            bool sessionUnsupported = false;
             if (!sessOk && !isUds) {
-                std::vector<unsigned char> respAlt;
-                bool altRx = canScope.Transact({0x10, 0x81}, respAlt, 350);
-                if (!respAlt.empty()) { anyCanRx = true; resp = respAlt; }
-                sessOk = altRx && !respAlt.empty() && respAlt[0] == 0x50;
+                if (IsSessionServiceUnsupportedResp(resp)) {
+                    sessionUnsupported = true;
+                } else {
+                    std::vector<unsigned char> respAlt;
+                    bool altRx = canScope.Transact({0x10, 0x81}, respAlt, 350);
+                    if (!respAlt.empty()) { anyCanRx = true; resp = respAlt; }
+                    if (altRx && !respAlt.empty() && respAlt[0] == 0x50) {
+                        sessOk = true;
+                        sessionOpened = true;
+                    } else if (IsSessionServiceUnsupportedResp(respAlt)) {
+                        sessionUnsupported = true;
+                    }
+                }
             }
-            if (sessOk) {
-                res.log.push_back("CAN Oturumu acildi: " + HexBytes(resp));
+            if (sessOk || sessionUnsupported) {
+                if (sessionOpened) {
+                    res.log.push_back("CAN Oturumu acildi: " + HexBytes(resp));
+                } else {
+                    res.log.push_back("CAN ECU 0x10 oturum servisini kullanmiyor (" + HexBytes(resp) + "); dogrudan komut gonderiliyor...");
+                }
                 size_t totalValidCmds = 0;
                 size_t positiveCount = 0;
                 for (const auto& c : cmds) {
@@ -477,7 +496,9 @@ inline ProcedureResult ExecuteHexSequenceOnBase(
                         break; // Abort remaining commands immediately on first failure
                     }
                 }
-                canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                if (sessionOpened) {
+                    canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                }
                 bool seqOk = (mode == SequenceMode::TryFirstPositive) ? (positiveCount > 0) : (positiveCount == totalValidCmds && totalValidCmds > 0);
                 res.success = seqOk;
                 res.step = seqOk ? "DONE_CAN" : "CAN_STEP_FAILED";
@@ -636,14 +657,29 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
             bool rxOk = canScope.Transact(sessCmd, resp, 350);
             if (!resp.empty()) anyCanRx = true;
             bool sessOk = rxOk && !resp.empty() && resp[0] == 0x50;
+            bool sessionOpened = sessOk;
+            bool sessionUnsupported = false;
             if (!sessOk && !isUds) {
-                std::vector<unsigned char> respAlt;
-                bool altRx = canScope.Transact({0x10, 0x81}, respAlt, 350);
-                if (!respAlt.empty()) { anyCanRx = true; resp = respAlt; }
-                sessOk = altRx && !respAlt.empty() && respAlt[0] == 0x50;
+                if (IsSessionServiceUnsupportedResp(resp)) {
+                    sessionUnsupported = true;
+                } else {
+                    std::vector<unsigned char> respAlt;
+                    bool altRx = canScope.Transact({0x10, 0x81}, respAlt, 350);
+                    if (!respAlt.empty()) { anyCanRx = true; resp = respAlt; }
+                    if (altRx && !respAlt.empty() && respAlt[0] == 0x50) {
+                        sessOk = true;
+                        sessionOpened = true;
+                    } else if (IsSessionServiceUnsupportedResp(respAlt)) {
+                        sessionUnsupported = true;
+                    }
+                }
             }
-            if (sessOk) {
-                res.log.push_back("CAN Oturumu acildi: " + HexBytes(resp));
+            if (sessOk || sessionUnsupported) {
+                if (sessionOpened) {
+                    res.log.push_back("CAN Oturumu acildi: " + HexBytes(resp));
+                } else {
+                    res.log.push_back("CAN ECU 0x10 oturum servisini kullanmiyor (" + HexBytes(resp) + "); dogrudan komut gonderiliyor...");
+                }
                 if (!preCheckCmd.empty()) {
                     std::vector<unsigned char> rx;
                     bool preOk = canScope.Transact(preCheckCmd, rx, 450);
@@ -652,7 +688,7 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
                                      rx[0] == static_cast<unsigned char>(preCheckCmd[0] + 0x40) &&
                                      (!preValidator || preValidator(rx)));
                     if (!preValid) {
-                        canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                        if (sessionOpened) canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
                         res.step = "PRECHECK_FAILED";
                         res.message = label + ": Islem oncesi durum okumasi basarisiz (" + (rx.empty() ? "YOK" : HexBytes(rx)) + "); guvenlik nedeniyle durduruldu.";
                         return res;
@@ -671,7 +707,7 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
                         }
                     }
                     if (!s1Ok) {
-                        canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                        if (sessionOpened) canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
                         res.step = "STAGE1_AUTH_FAILED";
                         res.message = label + ": Asama 1 (PIN/Guvenlik dogrulama) reddedildi; yazma/silme islemi durduruldu.";
                         return res;
@@ -688,7 +724,7 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
                     }
                 }
                 if (!s2Ok) {
-                    canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                    if (sessionOpened) canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
                     res.step = "STAGE2_ACTION_FAILED";
                     res.message = label + ": Asama 2 (Ana islem) ECU tarafindan reddedildi.";
                     return res;
@@ -701,7 +737,7 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
                                    rx[0] == static_cast<unsigned char>(c[0] + 0x40) &&
                                    (!verifyValidator || verifyValidator(rx)));
                     if (!vValid) {
-                        canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                        if (sessionOpened) canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
                         res.success = false;
                         res.step = "STAGE3_VERIFY_FAILED";
                         res.message = label + ": Asama 2 onaylandi ancak Asama 3 dogrulama okumasi basarisiz veya gecersiz (" +
@@ -710,7 +746,9 @@ inline ProcedureResult ExecuteStagedSequenceOnBase(
                     }
                     if (outVerifyResp) *outVerifyResp = rx;
                 }
-                canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                if (sessionOpened) {
+                    canScope.Transact(isUds ? std::vector<unsigned char>{0x10, 0x01} : std::vector<unsigned char>{0x10, 0x81}, resp, 200);
+                }
                 res.success = true;
                 res.step = "DONE_CAN";
                 res.message = label + " (CAN " + HexAddr(comm.canTx, 3) + ") tum asamalar onaylanarak tamamlandi!";
@@ -1116,33 +1154,70 @@ inline std::string ReadBcmCodingStateJson() {
         CanChannelScope canScope(g_diag, target.tx, target.rx);
         if (!canScope.open) continue;
 
-        bool sessOk = (canScope.Transact({0x10, 0xC0}, resp, 200) && !resp.empty() && resp[0] == 0x50) ||
-                      (canScope.Transact({0x10, 0x81}, resp, 200) && !resp.empty() && resp[0] == 0x50);
-        if (!sessOk) continue;
+        bool sessOpened = canScope.Transact({0x10, 0xC0}, resp, 200) && !resp.empty() && resp[0] == 0x50;
+        bool canAlive = !resp.empty();
+        bool sessUnsupported = IsSessionServiceUnsupportedResp(resp);
+        if (!sessOpened && !sessUnsupported) {
+            std::vector<unsigned char> respAlt;
+            bool altOk = canScope.Transact({0x10, 0x81}, respAlt, 200) && !respAlt.empty() && respAlt[0] == 0x50;
+            if (!respAlt.empty()) {
+                canAlive = true;
+                resp = respAlt;
+            }
+            if (altOk) sessOpened = true;
+            else if (IsSessionServiceUnsupportedResp(respAlt)) sessUnsupported = true;
+        }
+        if (!sessOpened && !sessUnsupported && target.tx != 0x271) {
+            if (canAlive) {
+                logLines.push_back(std::string(target.tag) + " session rejected: " + HexBytes(resp));
+            }
+            continue;
+        }
+        if (!sessOpened) {
+            logLines.push_back(std::string(target.tag) + (sessUnsupported
+                ? (" session service 0x10 unsupported (" + HexBytes(resp) + "); probing 21 08 / 21 01 directly...")
+                : " probing 21 08 / 21 01 directly..."));
+        }
 
         if (canScope.Transact({0x21, 0x08}, resp, 450) && resp.size() >= 10 && resp[0] == 0x61) {
             source = std::string(target.tag) + "_2108";
             rawHex = HexBytes(resp);
             logLines.push_back(std::string(target.tag) + " 21 08 Read OK: " + rawHex);
             decode2108(resp);
-            canScope.Transact({0x10, 0x81}, resp, 150);
+            if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
             break;
-        } else if (canScope.Transact({0x21, 0x01}, resp, 400) && resp.size() >= 6 && resp[0] == 0x61) {
+        } else if (!resp.empty()) {
+            logLines.push_back(std::string(target.tag) + " 21 08 -> " + HexBytes(resp));
+        }
+        if (canScope.Transact({0x21, 0x01}, resp, 400) && resp.size() >= 6 && resp[0] == 0x61) {
             source = std::string(target.tag) + "_2101";
             rawHex = HexBytes(resp);
             logLines.push_back(std::string(target.tag) + " 21 01 Read OK: " + rawHex);
             decode2101(resp);
-            canScope.Transact({0x10, 0x81}, resp, 150);
+            if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
             break;
-        } else if (canScope.Transact({0x21, 0x80}, resp, 400) && resp.size() >= 6 && resp[0] == 0x61) {
+        } else if (!resp.empty()) {
+            logLines.push_back(std::string(target.tag) + " 21 01 -> " + HexBytes(resp));
+        }
+        if (canScope.Transact({0x21, 0x00}, resp, 400) && resp.size() >= 6 && resp[0] == 0x61) {
+            source = std::string(target.tag) + "_2100";
+            rawHex = HexBytes(resp);
+            logLines.push_back(std::string(target.tag) + " 21 00 Read OK (raw only; layout unmapped): " + rawHex);
+            if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
+            break;
+        } else if (!resp.empty()) {
+            logLines.push_back(std::string(target.tag) + " 21 00 -> " + HexBytes(resp));
+        }
+        if (canScope.Transact({0x21, 0x80}, resp, 400) && resp.size() >= 6 && resp[0] == 0x61) {
             source = std::string(target.tag) + "_2180";
             rawHex = HexBytes(resp);
-            logLines.push_back(std::string(target.tag) + " 21 80 Read OK: " + rawHex);
-            decode2108(resp);
-            canScope.Transact({0x10, 0x81}, resp, 150);
+            logLines.push_back(std::string(target.tag) + " 21 80 Read OK (ID/raw only; layout unmapped): " + rawHex);
+            if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
             break;
+        } else if (!resp.empty()) {
+            logLines.push_back(std::string(target.tag) + " 21 80 -> " + HexBytes(resp));
         }
-        canScope.Transact({0x10, 0x81}, resp, 150);
+        if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
     }
 
     if (source == "none") {
@@ -1484,10 +1559,13 @@ inline ProcedureResult ExecuteHiddenFeatureCoding(const std::string& featureId, 
         }, SequenceMode::RequireAll);
     }
     if (featureId == "HF-ESP-DYNO") {
-        unsigned char st = (optVal == 0) ? 0x04 : 0x00;
+        unsigned char st04 = (optVal == 0) ? 0x04 : 0x00;
+        unsigned char st40 = (optVal == 0) ? 0x40 : 0x00;
         return ExecuteHexSequenceOnBase(34, std::string("Hidden Feature: ESP Function Mode (ABS-04) -> ") + (optVal == 0 ? "DEACTIVATED (Off-Road/Dyno)" : "ACTIVATED (Normal)"), {
-            {0x30, 0x80, 0x07, 0x04, st, 0x00, 0x00}
-        }, SequenceMode::RequireAll);
+            {0x30, 0x80, 0x07, 0x04, st04, 0x00, 0x00},
+            {0x30, 0x80, 0x07, 0x04, st04, 0x00},
+            {0x30, 0x02, 0x07, 0x40, st40, 0x00}
+        }, SequenceMode::TryFirstPositive);
     }
 
     ProcedureResult r;
