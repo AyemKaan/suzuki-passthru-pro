@@ -1093,37 +1093,9 @@ CompleteLiveData QueryCompleteLiveData() {
             }
         }
 
-        // 1B. Universal Suzuki CAN KWP (21 00 / 21 01) & OBD-II Mode 01 Live Data Fallback
+        // 1B. Universal Suzuki CAN OBD-II Mode 01 Live Data First + Guarded KWP (21 00 / 21 01) Fallback
         // Runs on all non-F9Q Suzuki CAN vehicles (Swift, Vitara, SX4, S-Cross, Jimny, Petrol Grand Vitara, etc.)
         if (!f9qDataReceived && g_activeProfileId != "gv_jb419d") {
-            std::vector<std::vector<unsigned char>> suzCanReqs = {
-                {0x10, 0xC0},
-                {0x21, 0x00},
-                {0x21, 0x01}
-            };
-            std::vector<std::vector<unsigned char>> suzCanResps;
-            if (SendBatch(g_diag, 0x7E0, 0x7E8, suzCanReqs, suzCanResps, 150)) {
-                if (suzCanResps.size() > 1 && suzCanResps[1].size() >= 2 + 24 && suzCanResps[1][0] == 0x61 && suzCanResps[1][1] == 0x00) {
-                    const auto& r0 = suzCanResps[1];
-                    data.ecmOnline = true;
-                    data.connected = true;
-                    data.ecmVbatt = r0[2 + 12] * 0.0784313725490196;
-                    data.coolantTemp = static_cast<int>(r0[2 + 16]) - 40.0;
-                    data.rpm = ((static_cast<int>(r0[2 + 22]) << 8) | r0[2 + 23]) * 0.25;
-                    if (r0.size() >= 2 + 44) {
-                        data.intakeAirTemp = static_cast<int>(r0[2 + 43]) - 40.0;
-                    }
-                }
-                if (suzCanResps.size() > 2 && suzCanResps[2].size() >= 2 + 39 && suzCanResps[2][0] == 0x61 && suzCanResps[2][1] == 0x01) {
-                    const auto& r1 = suzCanResps[2];
-                    data.ecmOnline = true;
-                    data.connected = true;
-                    if (std::isnan(data.rpm)) {
-                        data.rpm = ((static_cast<int>(r1[2 + 37]) << 8) | r1[2 + 38]) * 0.25;
-                    }
-                }
-            }
-
             std::vector<std::vector<unsigned char>> obdReqs = {
                 {0x01, 0x0C}, // RPM
                 {0x01, 0x0D}, // Speed
@@ -1134,22 +1106,25 @@ CompleteLiveData QueryCompleteLiveData() {
                 {0x01, 0x42}, // Control Module Voltage (mV)
                 {0x01, 0x11}  // Throttle / Pedal Position (%)
             };
-            std::vector<std::vector<unsigned char>> obdResps;
-            if (SendBatch(g_diag, 0x7E0, 0x7E8, obdReqs, obdResps, 150)) {
+            auto applyObdMode01 = [&](const std::vector<std::vector<unsigned char>>& obdResps) {
                 if (obdResps.size() > 0 && obdResps[0].size() >= 4 && obdResps[0][0] == 0x41 && obdResps[0][1] == 0x0C) {
+                    int rawRpm = (static_cast<int>(obdResps[0][2]) << 8) | obdResps[0][3];
                     data.ecmOnline = true;
                     data.connected = true;
-                    data.rpm = ((static_cast<int>(obdResps[0][2]) << 8) | obdResps[0][3]) * 0.25;
+                    if (rawRpm != 0xFFFF && obdResps[0][2] != 0xFF) data.rpm = rawRpm * 0.25;
                 }
                 if (obdResps.size() > 1 && obdResps[1].size() >= 3 && obdResps[1][0] == 0x41 && obdResps[1][1] == 0x0D) {
                     data.ecmOnline = true;
+                    data.connected = true;
                     data.speed = obdResps[1][2] * 1.0;
                 }
                 if (obdResps.size() > 2 && obdResps[2].size() >= 3 && obdResps[2][0] == 0x41 && obdResps[2][1] == 0x05) {
-                    data.coolantTemp = static_cast<int>(obdResps[2][2]) - 40.0;
+                    double t = static_cast<int>(obdResps[2][2]) - 40.0;
+                    if (obdResps[2][2] != 0xFF && t >= -40.0 && t <= 160.0) data.coolantTemp = t;
                 }
                 if (obdResps.size() > 3 && obdResps[3].size() >= 3 && obdResps[3][0] == 0x41 && obdResps[3][1] == 0x0F) {
-                    data.intakeAirTemp = static_cast<int>(obdResps[3][2]) - 40.0;
+                    double t = static_cast<int>(obdResps[3][2]) - 40.0;
+                    if (obdResps[3][2] != 0xFF && t >= -40.0 && t <= 160.0) data.intakeAirTemp = t;
                 }
                 if (obdResps.size() > 4 && obdResps[4].size() >= 3 && obdResps[4][0] == 0x41 && obdResps[4][1] == 0x0B) {
                     data.boostPress = obdResps[4][2] * 10.0; // kPa -> hPa
@@ -1158,10 +1133,66 @@ CompleteLiveData QueryCompleteLiveData() {
                     data.railPressBar = ((static_cast<int>(obdResps[5][2]) << 8) | obdResps[5][3]) * 0.1; // 10 kPa = 0.1 bar
                 }
                 if (obdResps.size() > 6 && obdResps[6].size() >= 4 && obdResps[6][0] == 0x41 && obdResps[6][1] == 0x42) {
-                    data.ecmVbatt = ((static_cast<int>(obdResps[6][2]) << 8) | obdResps[6][3]) * 0.001;
+                    double v = ((static_cast<int>(obdResps[6][2]) << 8) | obdResps[6][3]) * 0.001;
+                    if (v > 5.0 && v < 19.0) data.ecmVbatt = v;
                 }
                 if (obdResps.size() > 7 && obdResps[7].size() >= 3 && obdResps[7][0] == 0x41 && obdResps[7][1] == 0x11) {
                     data.pedalPos = obdResps[7][2] * (100.0 / 255.0);
+                }
+            };
+
+            std::vector<std::vector<unsigned char>> obdResps;
+            if (SendBatch(g_diag, 0x7E0, 0x7E8, obdReqs, obdResps, 250)) {
+                applyObdMode01(obdResps);
+            }
+            if (!data.ecmOnline) {
+                if (SendBatch(g_diag, 0x7DF, 0x7E8, obdReqs, obdResps, 250)) {
+                    applyObdMode01(obdResps);
+                }
+            }
+
+            // Fill in any fields still missing using KWP 21 00 / 21 01 with 0xFF sentinel & plausibility guards
+            if (std::isnan(data.rpm) || std::isnan(data.coolantTemp) || std::isnan(data.ecmVbatt) || std::isnan(data.intakeAirTemp)) {
+                std::vector<std::vector<unsigned char>> suzCanReqs = {
+                    {0x10, 0xC0},
+                    {0x21, 0x00},
+                    {0x21, 0x01},
+                    {0x10, 0x81}
+                };
+                std::vector<std::vector<unsigned char>> suzCanResps;
+                if (SendBatch(g_diag, 0x7E0, 0x7E8, suzCanReqs, suzCanResps, 200)) {
+                    if (suzCanResps.size() > 1 && suzCanResps[1].size() >= 2 + 24 && suzCanResps[1][0] == 0x61 && suzCanResps[1][1] == 0x00) {
+                        const auto& r0 = suzCanResps[1];
+                        data.ecmOnline = true;
+                        data.connected = true;
+                        if (std::isnan(data.ecmVbatt) && r0[2 + 12] != 0xFF && r0[2 + 12] != 0x00) {
+                            double v = r0[2 + 12] * 0.0784313725490196;
+                            if (v >= 7.0 && v <= 17.5) data.ecmVbatt = v;
+                        }
+                        if (std::isnan(data.coolantTemp) && r0[2 + 16] != 0xFF) {
+                            double t = static_cast<int>(r0[2 + 16]) - 40.0;
+                            if (t >= -35.0 && t <= 145.0) data.coolantTemp = t;
+                        }
+                        if (std::isnan(data.rpm)) {
+                            int rawRpm = (static_cast<int>(r0[2 + 22]) << 8) | r0[2 + 23];
+                            double rpmVal = rawRpm * 0.25;
+                            if (rawRpm != 0xFFFF && r0[2 + 22] != 0xFF && rpmVal <= 9500.0) data.rpm = rpmVal;
+                        }
+                        if (std::isnan(data.intakeAirTemp) && r0.size() >= 2 + 44 && r0[2 + 43] != 0xFF) {
+                            double iat = static_cast<int>(r0[2 + 43]) - 40.0;
+                            if (iat >= -35.0 && iat <= 120.0) data.intakeAirTemp = iat;
+                        }
+                    }
+                    if (suzCanResps.size() > 2 && suzCanResps[2].size() >= 2 + 39 && suzCanResps[2][0] == 0x61 && suzCanResps[2][1] == 0x01) {
+                        const auto& r1 = suzCanResps[2];
+                        data.ecmOnline = true;
+                        data.connected = true;
+                        if (std::isnan(data.rpm)) {
+                            int rawRpm = (static_cast<int>(r1[2 + 37]) << 8) | r1[2 + 38];
+                            double rpmVal = rawRpm * 0.25;
+                            if (rawRpm != 0xFFFF && r1[2 + 37] != 0xFF && rpmVal <= 9500.0) data.rpm = rpmVal;
+                        }
+                    }
                 }
             }
         }
@@ -1206,17 +1237,34 @@ CompleteLiveData QueryCompleteLiveData() {
                 const auto& r0 = kEcmResps[6];
                 data.ecmOnline = true;
                 data.connected = true;
-                if (std::isnan(data.ecmVbatt)) data.ecmVbatt = r0[2 + 12] * 0.0784313725490196;
-                if (std::isnan(data.coolantTemp)) data.coolantTemp = static_cast<int>(r0[2 + 16]) - 40.0;
-                if (std::isnan(data.rpm)) data.rpm = ((static_cast<int>(r0[2 + 22]) << 8) | r0[2 + 23]) * 0.25;
+                if (std::isnan(data.ecmVbatt) && r0[2 + 12] != 0xFF && r0[2 + 12] != 0x00) {
+                    double v = r0[2 + 12] * 0.0784313725490196;
+                    if (v >= 7.0 && v <= 17.5) data.ecmVbatt = v;
+                }
+                if (std::isnan(data.coolantTemp) && r0[2 + 16] != 0xFF) {
+                    double t = static_cast<int>(r0[2 + 16]) - 40.0;
+                    if (t >= -35.0 && t <= 145.0) data.coolantTemp = t;
+                }
+                if (std::isnan(data.rpm)) {
+                    int rawRpm = (static_cast<int>(r0[2 + 22]) << 8) | r0[2 + 23];
+                    double rpmVal = rawRpm * 0.25;
+                    if (rawRpm != 0xFFFF && r0[2 + 22] != 0xFF && rpmVal <= 9500.0) data.rpm = rpmVal;
+                }
             }
             if (kEcmResps.size() > 7 && kEcmResps[7].size() >= 2 + 23 && kEcmResps[7][0] == 0x61 && kEcmResps[7][1] == 0x08) {
                 const auto& r8 = kEcmResps[7];
                 data.ecmOnline = true;
                 data.connected = true;
-                if (std::isnan(data.pedalPos)) data.pedalPos = r8[2 + 7] * 0.392156862745098;
-                if (std::isnan(data.coolantTemp)) data.coolantTemp = static_cast<int>(r8[2 + 16]) - 40.0;
-                if (std::isnan(data.rpm)) data.rpm = ((static_cast<int>(r8[2 + 21]) << 8) | r8[2 + 22]) * 0.25;
+                if (std::isnan(data.pedalPos) && r8[2 + 7] != 0xFF) data.pedalPos = r8[2 + 7] * 0.392156862745098;
+                if (std::isnan(data.coolantTemp) && r8[2 + 16] != 0xFF) {
+                    double t = static_cast<int>(r8[2 + 16]) - 40.0;
+                    if (t >= -35.0 && t <= 145.0) data.coolantTemp = t;
+                }
+                if (std::isnan(data.rpm)) {
+                    int rawRpm = (static_cast<int>(r8[2 + 21]) << 8) | r8[2 + 22];
+                    double rpmVal = rawRpm * 0.25;
+                    if (rawRpm != 0xFFFF && r8[2 + 21] != 0xFF && rpmVal <= 9500.0) data.rpm = rpmVal;
+                }
             }
         }
     }
@@ -1607,16 +1655,28 @@ ProcedureResult ExecuteSASCalibration() {
     {
         CanChannelScope canScope(g_diag, txId, rxId);
         bool canSession = false;
+        bool canSessionOpened = false;
+        bool canSessionUnsupported = false;
         if (canScope.open) {
             if (canScope.Transact({0x10, 0xC0}, resp, 350) && resp.size() >= 2 && resp[0] == 0x50) {
                 canSession = true;
+                canSessionOpened = true;
+            } else if (resp.size() >= 3 && resp[0] == 0x7F && resp[1] == 0x10 && (resp[2] == 0x11 || resp[2] == 0x12)) {
+                canSession = true;
+                canSessionUnsupported = true;
             } else if (canScope.Transact({0x10, 0x81}, resp, 350) && resp.size() >= 2 && resp[0] == 0x50) {
                 canSession = true;
+                canSessionOpened = true;
+            } else if (resp.size() >= 3 && resp[0] == 0x7F && resp[1] == 0x10 && (resp[2] == 0x11 || resp[2] == 0x12)) {
+                canSession = true;
+                canSessionUnsupported = true;
             }
         }
 
         if (canSession) {
-            res.log.push_back("CAN ABS/ESP oturumu acildi (" + HexBytes(resp) + ").");
+            res.log.push_back(canSessionOpened
+                ? ("CAN ABS/ESP oturumu acildi (" + HexBytes(resp) + ").")
+                : ("CAN ABS/ESP 0x10 oturum servisini kullanmiyor (" + HexBytes(resp) + "); dogrudan komut gonderiliyor..."));
 
             // Try Suzuki ABS-03 TypeD/E Sensor Calibration command first: 30 01 08 80 80 00 00 -> 70 01 08
             res.log.push_back("Adim 2A: Suzuki ABS-03 Sensor Kalibrasyon komutu gonderiliyor (30 01 08 80 80 00 00)...");
@@ -1653,7 +1713,9 @@ ProcedureResult ExecuteSASCalibration() {
                     chk.hasCalibOrWiringDtc = hasSasFailureDtc(postDtcs);
                     res.log.push_back("Post-check 19 02 FF: dtcCount=" + std::to_string(dummyRes.dtcCount));
                 }
-                canScope.Transact({0x10, 0x81}, resp, 300);
+                if (canSessionOpened) {
+                    canScope.Transact({0x10, 0x81}, resp, 300);
+                }
                 std::string failStep, failMsg;
                 if (!VerifySasPostCalibration(chk, failStep, failMsg)) {
                     res.success = false;
@@ -3477,6 +3539,12 @@ int main(int argc, char** argv)
             return 48;
         }
         g_activeProfileId = savedProf;
+        if (!IsSessionServiceUnsupportedResp({0x7F, 0x10, 0x11}) ||
+            !IsSessionServiceUnsupportedResp({0x7F, 0x10, 0x12}) ||
+            IsSessionServiceUnsupportedResp({0x7F, 0x10, 0x22}) ||
+            IsSessionServiceUnsupportedResp({0x50, 0xC0})) {
+            return 49;
+        }
         std::cout << "DB identity, numeric, support, computed, utility, active test, security and capture checks passed; no hardware opened" << std::endl;
         return 0;
     }
