@@ -1063,63 +1063,125 @@ inline ProcedureResult ExecuteAlcSensorInit() {
 
 // --- Hidden Features & BCM Personalization / Coding Engine (Model-by-Model) ---
 
+inline void DecodeBcm2108State(const std::vector<unsigned char>& r,
+                               std::map<std::string, int>& states,
+                               std::vector<std::string>& unsupported) {
+    size_t shiftOff = (!r.empty() && r[0] == 0x61) ? 1 : 0;
+    auto byteAt = [&](size_t jsPos) -> int {
+        size_t idx = jsPos + shiftOff;
+        return (idx < r.size()) ? static_cast<int>(r[idx]) : -1;
+    };
+    auto validByte = [&](size_t jsPos) -> int {
+        int v = byteAt(jsPos);
+        return (v >= 0 && v != 0xFF) ? v : -1;
+    };
+    auto markUnsup = [&](const char* fid) {
+        if (std::find(unsupported.begin(), unsupported.end(), fid) == unsupported.end()) {
+            unsupported.push_back(fid);
+        }
+    };
+    if (byteAt(29) >= 0 && r.size() < 50) {
+        // BCM-06 (Base 63 K-Line 21 08 layout - Grand Vitara JB / SX4 Pin 7 K-Line 0x5A)
+        states["HF-ALARM"] = ((byteAt(29) & 0x04) >> 2);
+        states["HF-ANSWERLIGHT"] = (((byteAt(29) & 0x80) >> 7) == 0) ? 1 : 0;
+        if (byteAt(31) >= 0) {
+            states["HF-AUTOLOCK"] = (byteAt(31) & 0x03);
+            states["HF-AUTOUNLOCK"] = ((byteAt(31) & 0x0C) >> 2);
+            states["HF-UNLOCKMODE"] = ((byteAt(31) & 0x10) >> 4);
+        }
+        if (byteAt(32) >= 0) {
+            states["HF-BUZZER"] = (byteAt(32) & 0x01);
+        }
+        if (byteAt(33) >= 0) {
+            states["HF-FOLLOWHOME"] = (byteAt(33) & 0x07);
+            states["HF-ROOMLAMP"] = ((byteAt(33) & 0x18) >> 3);
+        }
+        if (byteAt(34) >= 0) {
+            states["HF-RETAINEDPWR"] = (byteAt(34) & 0x03);
+            states["HF-AUTOLIGHT-HW"] = ((byteAt(34) & 0x04) >> 2);
+        }
+        states["HF-ESP-DYNO"] = 0;
+    }
+    if (byteAt(60) >= 0) {
+        // BCM-03 (Base 39 / 48 CAN 21 08 layout) — 0xFF means unsupported by BCM firmware
+        int v28 = validByte(28);
+        int v30 = validByte(30);
+        int v49 = validByte(49);
+        int v53 = validByte(53);
+        int v54 = validByte(54);
+        int v56 = validByte(56);
+        int v58 = validByte(58);
+        int v59 = validByte(59);
+        int v60 = validByte(60);
+
+        if (v58 >= 0) {
+            states["HF-DRL"] = (v58 & 0x80) ? 1 : 0;
+            states["HF-ALARM"] = (v58 & 0x20) ? 1 : 0;
+        } else {
+            markUnsup("HF-DRL");
+            markUnsup("HF-ALARM");
+        }
+        if (v30 >= 0) {
+            states["HF-AUTOLOCK"] = (v30 & 0x03);
+            states["HF-AUTOUNLOCK"] = ((v30 & 0x0C) >> 2);
+        } else {
+            markUnsup("HF-AUTOLOCK");
+            markUnsup("HF-AUTOUNLOCK");
+        }
+        if (v59 >= 0) {
+            int turnRaw = ((v59 & 0x30) >> 4);
+            states["HF-LANEFLASH"] = (turnRaw >= 0 && turnRaw <= 3) ? (3 - turnRaw) : 0;
+            states["HF-ANSWERLIGHT"] = (v59 & 0x02) ? 1 : 0;
+        } else {
+            markUnsup("HF-LANEFLASH");
+            markUnsup("HF-ANSWERLIGHT");
+        }
+        if (v53 >= 0) {
+            states["HF-MIRROR"] = (v53 & 0x40) ? 1 : 0;
+            states["HF-HBA"] = (v53 & 0x10) ? 1 : 0;
+        } else {
+            markUnsup("HF-MIRROR");
+            markUnsup("HF-HBA");
+        }
+        if (v56 >= 0) {
+            states["HF-CORNER"] = (v56 & 0x40) ? 1 : 0;
+        } else {
+            markUnsup("HF-CORNER");
+        }
+        if (v59 >= 0 || v56 >= 0 || v49 >= 0) {
+            states["HF-BUZZER"] = (v59 >= 0 && (v59 & 0x01)) ? 1
+                                : (v56 >= 0 && (v56 & 0x10)) ? 2
+                                : (v49 >= 0 && (v49 & 0x80)) ? 3 : 0;
+        } else {
+            markUnsup("HF-BUZZER");
+        }
+        if (v60 >= 0) {
+            states["HF-UNLOCKMODE"] = (v60 & 0x04) ? 1 : 0;
+        } else {
+            markUnsup("HF-UNLOCKMODE");
+        }
+        if (v28 >= 0) {
+            states["HF-FOLLOWHOME"] = ((v28 & 0x70) >> 4);
+            states["HF-GUIDECAR"] = (v28 & 0x07);
+        } else {
+            markUnsup("HF-FOLLOWHOME");
+            markUnsup("HF-GUIDECAR");
+        }
+        if (v54 >= 0) {
+            states["HF-FOOTLIGHT"] = ((v54 & 0xC0) >> 6);
+        } else {
+            markUnsup("HF-FOOTLIGHT");
+        }
+    }
+}
+
 inline std::string ReadBcmCodingStateJson() {
     std::vector<std::string> logLines;
     std::vector<unsigned char> resp;
     std::string source = "none";
     std::string rawHex = "";
     std::map<std::string, int> states;
-
-    auto decode2108 = [&](const std::vector<unsigned char>& r) {
-        size_t shiftOff = (!r.empty() && r[0] == 0x61) ? 1 : 0;
-        auto byteAt = [&](size_t jsPos) -> int {
-            size_t idx = jsPos + shiftOff;
-            return (idx < r.size()) ? static_cast<int>(r[idx]) : -1;
-        };
-        if (byteAt(29) >= 0 && r.size() < 50) {
-            // BCM-06 (Base 63 K-Line 21 08 layout - Grand Vitara JB / SX4 Pin 7 K-Line 0x5A)
-            states["HF-ALARM"] = ((byteAt(29) & 0x04) >> 2);
-            states["HF-ANSWERLIGHT"] = (((byteAt(29) & 0x80) >> 7) == 0) ? 1 : 0;
-            if (byteAt(31) >= 0) {
-                states["HF-AUTOLOCK"] = (byteAt(31) & 0x03);
-                states["HF-AUTOUNLOCK"] = ((byteAt(31) & 0x0C) >> 2);
-                states["HF-UNLOCKMODE"] = ((byteAt(31) & 0x10) >> 4);
-            }
-            if (byteAt(32) >= 0) {
-                states["HF-BUZZER"] = (byteAt(32) & 0x01);
-            }
-            if (byteAt(33) >= 0) {
-                states["HF-FOLLOWHOME"] = (byteAt(33) & 0x07);
-                states["HF-ROOMLAMP"] = ((byteAt(33) & 0x18) >> 3);
-            }
-            if (byteAt(34) >= 0) {
-                states["HF-RETAINEDPWR"] = (byteAt(34) & 0x03);
-                states["HF-AUTOLIGHT-HW"] = ((byteAt(34) & 0x04) >> 2);
-            }
-            states["HF-ESP-DYNO"] = 0;
-        }
-        if (byteAt(60) >= 0) {
-            // BCM-03 (Base 39 / 48 CAN 21 08 layout)
-            states["HF-DRL"] = (byteAt(58) & 0x80) ? 1 : 0;
-            states["HF-AUTOLOCK"] = (byteAt(30) & 0x03);
-            states["HF-AUTOUNLOCK"] = ((byteAt(30) & 0x0C) >> 2);
-            int turnRaw = ((byteAt(59) & 0x30) >> 4);
-            states["HF-LANEFLASH"] = (turnRaw >= 0 && turnRaw <= 3) ? (3 - turnRaw) : 0;
-            states["HF-MIRROR"] = (byteAt(53) & 0x40) ? 1 : 0;
-            states["HF-CORNER"] = (byteAt(56) & 0x40) ? 1 : 0;
-            if (byteAt(59) & 0x01) states["HF-BUZZER"] = 1;
-            else if (byteAt(56) & 0x10) states["HF-BUZZER"] = 2;
-            else if (byteAt(49) & 0x80) states["HF-BUZZER"] = 3;
-            else states["HF-BUZZER"] = 0;
-            states["HF-ALARM"] = (byteAt(58) & 0x20) ? 1 : 0;
-            states["HF-UNLOCKMODE"] = (byteAt(60) & 0x04) ? 1 : 0;
-            states["HF-FOLLOWHOME"] = ((byteAt(28) & 0x70) >> 4);
-            states["HF-GUIDECAR"] = (byteAt(28) & 0x07);
-            states["HF-FOOTLIGHT"] = ((byteAt(54) & 0xC0) >> 6);
-            states["HF-HBA"] = (byteAt(53) & 0x10) ? 1 : 0;
-            states["HF-ANSWERLIGHT"] = (byteAt(59) & 0x02) ? 1 : 0;
-        }
-    };
+    std::vector<std::string> unsupported;
 
     auto decode2101 = [&](const std::vector<unsigned char>& r) {
         size_t shiftOff = (!r.empty() && r[0] == 0x61) ? 1 : 0;
@@ -1183,7 +1245,7 @@ inline std::string ReadBcmCodingStateJson() {
             source = std::string(target.tag) + "_2108";
             rawHex = HexBytes(resp);
             logLines.push_back(std::string(target.tag) + " 21 08 Read OK: " + rawHex);
-            decode2108(resp);
+            DecodeBcm2108State(resp, states, unsupported);
             if (sessOpened) canScope.Transact({0x10, 0x81}, resp, 150);
             break;
         } else if (!resp.empty()) {
@@ -1230,7 +1292,7 @@ inline std::string ReadBcmCodingStateJson() {
                 source = "KLINE_BCM_5A_2108";
                 rawHex = HexBytes(kResps[0]);
                 logLines.push_back("K-Line BCM (0x5A) 21 08 Read OK: " + rawHex);
-                decode2108(kResps[0]);
+                DecodeBcm2108State(kResps[0], states, unsupported);
             }
             if (kResps.size() >= 2 && kResps[1].size() >= 6 && kResps[1][0] == 0x61) {
                 if (source == "none") source = "KLINE_BCM_5A_2101";
@@ -1254,7 +1316,12 @@ inline std::string ReadBcmCodingStateJson() {
         first = false;
         ss << JsonString(kv.first) << ":" << kv.second;
     }
-    ss << "},\"log\":[";
+    ss << "},\"unsupported\":[";
+    for (size_t i = 0; i < unsupported.size(); ++i) {
+        if (i > 0) ss << ",";
+        ss << JsonString(unsupported[i]);
+    }
+    ss << "],\"log\":[";
     for (size_t i = 0; i < logLines.size(); ++i) {
         if (i > 0) ss << ",";
         ss << JsonString(logLines[i]);
@@ -1564,6 +1631,7 @@ inline ProcedureResult ExecuteHiddenFeatureCoding(const std::string& featureId, 
         return ExecuteHexSequenceOnBase(34, std::string("Hidden Feature: ESP Function Mode (ABS-04) -> ") + (optVal == 0 ? "DEACTIVATED (Off-Road/Dyno)" : "ACTIVATED (Normal)"), {
             {0x30, 0x80, 0x07, 0x04, st04, 0x00, 0x00},
             {0x30, 0x80, 0x07, 0x04, st04, 0x00},
+            {0x30, 0x02, 0x07, 0x40, st40, 0x00, 0x00},
             {0x30, 0x02, 0x07, 0x40, st40, 0x00}
         }, SequenceMode::TryFirstPositive);
     }

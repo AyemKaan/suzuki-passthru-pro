@@ -922,6 +922,7 @@ const hiddenFeaturesCatalog=[
 ];
 
 let bcmDecodedState={};
+let bcmUnsupportedFeatures=new Set();
 
 function renderCodingForVehicle(){
   const box=$('codingRows');
@@ -934,6 +935,7 @@ function renderCodingForVehicle(){
 
   for(const item of hiddenFeaturesCatalog){
     const isSupported = (prof==='auto') ? true : item.profiles.includes(prof);
+    const isBcmUnsupported = isSupported && bcmUnsupportedFeatures.has(item.id);
     if(isSupported) supportedCount++;
     if(filterOn && !isSupported) continue;
     shown++;
@@ -942,6 +944,9 @@ function renderCodingForVehicle(){
     if(!isSupported){
       tr.style.opacity='0.45';
       tr.style.background='#f1f5f9';
+    } else if(isBcmUnsupported){
+      tr.style.opacity='0.55';
+      tr.style.background='#f8fafc';
     }
 
     addCell(tr,item.id+'\n'+item.code,'mono');
@@ -958,6 +963,15 @@ function renderCodingForVehicle(){
       badge.style.fontWeight='700';
       badge.style.marginTop='3px';
       badge.textContent=lang==='tr'?'❌ BU MODELDE DONANIM / BCM DESTEĞİ YOK (KAPALI)':'❌ NOT AVAILABLE ON THIS MODEL (DISABLED)';
+      titleTd.append(badge);
+    } else if(isBcmUnsupported){
+      const badge=document.createElement('div');
+      badge.className='mono';
+      badge.style.fontSize='10px';
+      badge.style.fontWeight='700';
+      badge.style.color='#64748b';
+      badge.style.marginTop='3px';
+      badge.textContent=lang==='tr'?'⊘ BCM BU ÖZELLİĞİ DESTEKLEMİYOR (21 08 = 0xFF)':'⊘ NOT SUPPORTED BY THIS BCM FIRMWARE (21 08 = 0xFF)';
       titleTd.append(badge);
     } else if(bcmDecodedState && Object.prototype.hasOwnProperty.call(bcmDecodedState,item.id)){
       const curVal=bcmDecodedState[item.id];
@@ -1009,11 +1023,11 @@ function renderCodingForVehicle(){
     const selTd=document.createElement('td');
     const sel=document.createElement('select');
     sel.style.width='100%';
-    sel.disabled=!isSupported;
+    sel.disabled=!isSupported || isBcmUnsupported;
     for(const o of item.options){
       sel.add(new Option(lang==='tr'?o.tr:o.en,String(o.val)));
     }
-    if(bcmDecodedState && Object.prototype.hasOwnProperty.call(bcmDecodedState,item.id)){
+    if(!isBcmUnsupported && bcmDecodedState && Object.prototype.hasOwnProperty.call(bcmDecodedState,item.id)){
       sel.value=String(bcmDecodedState[item.id]);
     }
     selTd.append(sel);
@@ -1022,7 +1036,7 @@ function renderCodingForVehicle(){
     const actTd=document.createElement('td');
     const btn=document.createElement('button');
     btn.style.width='100%';
-    if(isSupported){
+    if(isSupported && !isBcmUnsupported){
       btn.className='primary';
       btn.textContent=lang==='tr'?'Kodla / Yaz':'Apply / Code';
       btn.onclick=()=>operation(async()=>{
@@ -1040,6 +1054,11 @@ function renderCodingForVehicle(){
           throw Error(r.message||'Coding failed');
         }
       });
+    } else if(isBcmUnsupported){
+      btn.disabled=true;
+      btn.style.opacity='0.5';
+      btn.style.cursor='not-allowed';
+      btn.textContent=lang==='tr'?'⊘ BCM Desteklemiyor':'⊘ Not in BCM';
     } else {
       btn.disabled=true;
       btn.style.opacity='0.45';
@@ -1301,6 +1320,7 @@ function renderMetrics(){
 function clearVehicleResults(){
   stopPolling();
   state.scan=null;state.live=null;state.dbLive=null;state.rawIds=[];
+  bcmDecodedState={};bcmUnsupportedFeatures=new Set();
   renderScan();renderMetrics();
   $('identityPanel').hidden=true;
   for(const id of ['rawOutput','klineOutput','serviceLog']){const element=$(id);if(element){element.textContent='--';element.hidden=false}}
@@ -1530,9 +1550,11 @@ if($('readCodingBtn')) $('readCodingBtn').onclick=()=>operation(async()=>{
   $('codingLog').textContent=t('working');
   const r=await api('/api/coding/read','POST',null,35000);
   const st=r.states||r.decoded;
-  if(st && typeof st==='object') bcmDecodedState=st;
+  bcmDecodedState=(st && typeof st==='object') ? st : {};
+  bcmUnsupportedFeatures=new Set(Array.isArray(r.unsupported) ? r.unsupported : []);
+  const unsupCount=bcmUnsupportedFeatures.size;
   $('codingReadStatus').textContent=r.ok
-    ? ('BCM '+(r.source||r.protocol||'ONLINE')+' · '+(Object.keys(st||{}).length)+' states decoded')
+    ? ('BCM '+(r.source||r.protocol||'ONLINE')+' · '+(Object.keys(bcmDecodedState).length)+' readable'+(unsupCount>0?' · '+unsupCount+' unsupported (0xFF)':''))
     : (r.log?.[r.log.length-1]||r.message||'No BCM response');
   $('codingLog').textContent=(Array.isArray(r.log)?r.log.join('\n')+'\n\n':'')+JSON.stringify(r,null,2);
   renderCodingForVehicle();
