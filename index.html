@@ -79,7 +79,7 @@ tr:hover td{background:#e0f2fe}
       <a href="https://kaanyildirim.com/" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;font-size:11px;text-decoration:none;margin-left:6px;font-weight:600;" title="Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer">by Kaan Yıldırım</a>
     </div>
     <div class="toolbar-group">
-      <label for="deviceSelect" data-i="vciLabel">J2534 Interface:</label>
+      <label for="deviceSelect" data-i="vciLabel">Interface (J2534 / PCAN):</label>
       <select id="deviceSelect"></select>
       <button id="connect" class="primary" data-i="connect">Connect</button>
       <button id="refresh" data-i="refresh">Refresh</button>
@@ -617,7 +617,7 @@ tr:hover td{background:#e0f2fe}
 'use strict';
 const dictionary={
 tr:{
-  vciLabel:'J2534 Cihazı:',profileLabel:'Araç Profili:',connect:'Bağlan',refresh:'Yenile',customDllBtn:'DLL...',
+  vciLabel:'Arayüz (J2534 / PCAN):',profileLabel:'Araç Profili:',connect:'Bağlan',refresh:'Yenile',customDllBtn:'DLL...',
   detect:'Otomatik Algıla',dllPath:'Özel J2534 DLL Yolu:',loadDll:'DLL Yükle',
   tabDiag:'1. Sistem Taraması & DTC',tabLive:'2. Canlı Veri (Data List)',tabService:'3. Servis & Kalibrasyon',tabAdv:'4. ECU Kimlik & K-Line',tabCoding:'5. Gizli Özellikler & Immobilizer',
   readCodingBtn:'Mevcut Araç Kodlamasını Oku (21 08 / 21 01)',codingTableTitle:'Modele Göre Gizli Özellikler & BCM Kişiselleştirme (21 Fonksiyon)',codingLogTitle:'BCM Kodlama & Immobilizer İşlem Günlüğü',
@@ -686,7 +686,7 @@ tr:{
   dpfTemp:'DPF Egzoz Giriş Sıcaklığı',dpfDiff:'DPF Fark Basıncı',steering:'Direksiyon Açısı (SAS)',yaw:'Savrulma Hızı (Yaw Rate)',latG:'Yanal İvme (Lateral G)',sasStatusLabel:'Direksiyon Sensörü (SAS) Durumu'
 },
 en:{
-  vciLabel:'J2534 Interface:',profileLabel:'Vehicle Profile:',connect:'Connect',refresh:'Refresh',customDllBtn:'DLL...',
+  vciLabel:'Interface (J2534 / PCAN):',profileLabel:'Vehicle Profile:',connect:'Connect',refresh:'Refresh',customDllBtn:'DLL...',
   detect:'Auto Detect',dllPath:'Custom J2534 DLL Path:',loadDll:'Load DLL',
   tabDiag:'1. System Scan & DTCs',tabLive:'2. Live Data (Data List)',tabService:'3. Service & Calibration',tabAdv:'4. ECU ID & K-Line',tabCoding:'5. Hidden Features & Immo Coding',
   readCodingBtn:'Read Current Vehicle Coding (21 08 / 21 01)',codingTableTitle:'Model-by-Model Hidden Features & BCM Personalization (21 Functions)',codingLogTitle:'BCM Coding & Immobilizer Execution Log',
@@ -1400,7 +1400,7 @@ async function loadProfiles(){
   renderKline();
 }
 
-function shouldAutoDetect(status,attempted,profile){return !attempted&&profile==='auto'&&status?.connected===true&&Number.isFinite(status.voltage)&&status.voltage>11.0}
+function shouldAutoDetect(status,attempted,profile){return !attempted&&profile==='auto'&&status?.connected===true&&((Number.isFinite(status.voltage)&&status.voltage>11.0)||String(status.activeDllPath||status.activeDll||'').startsWith('pcan:'))}
 async function pollStatus(){
   if(!state.busy){
     state.busy=true;
