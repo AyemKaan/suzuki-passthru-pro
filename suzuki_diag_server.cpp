@@ -3545,6 +3545,28 @@ int main(int argc, char** argv)
             IsSessionServiceUnsupportedResp({0x50, 0xC0})) {
             return 49;
         }
+        // Regression test: 2012 Grand Vitara JB 2.4L (J24B) CAN BCM 21 08 payload with 0xFF unsupported bytes
+        std::vector<unsigned char> j24bBcm = {
+            0x61, 0x08, 0x2F, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x0A,
+            0x41, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00,
+            0x00, 0x00, 0x02, 0x05, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x01,
+            0xFF, 0xFF
+        };
+        std::map<std::string, int> j24bStates;
+        std::vector<std::string> j24bUnsup;
+        DecodeBcm2108State(j24bBcm, j24bStates, j24bUnsup);
+        auto hasUnsup = [&](const char* fid) {
+            return std::find(j24bUnsup.begin(), j24bUnsup.end(), fid) != j24bUnsup.end();
+        };
+        if (j24bStates.size() != 4 ||
+            j24bStates["HF-ALARM"] != 0 || j24bStates["HF-DRL"] != 0 ||
+            j24bStates["HF-CORNER"] != 0 || j24bStates["HF-BUZZER"] != 0 ||
+            j24bStates.count("HF-UNLOCKMODE") != 0 || j24bStates.count("HF-AUTOLOCK") != 0 ||
+            !hasUnsup("HF-UNLOCKMODE") || !hasUnsup("HF-AUTOLOCK")) {
+            return 50;
+        }
         std::cout << "DB identity, numeric, support, computed, utility, active test, security and capture checks passed; no hardware opened" << std::endl;
         return 0;
     }
