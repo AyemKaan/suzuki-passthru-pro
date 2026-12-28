@@ -60,6 +60,203 @@ struct PASSTHRU_MSG {
 };
 #pragma pack(pop)
 
+// --- PEAK-System PCAN-Basic Definitions (32-bit Windows ABI) ---
+typedef WORD  TPCANHandle;
+typedef DWORD TPCANStatus;
+typedef BYTE  TPCANParameter;
+typedef BYTE  TPCANMessageType;
+typedef BYTE  TPCANType;
+typedef WORD  TPCANBaudrate;
+
+struct TPCANMsg {
+    DWORD            ID;
+    TPCANMessageType MSGTYPE;
+    BYTE             LEN;
+    BYTE             DATA[8];
+};
+
+struct TPCANTimestamp {
+    DWORD millis;
+    WORD  millis_overflow;
+    WORD  micros;
+};
+
+typedef TPCANStatus (__stdcall *pfnPcanInitialize)(TPCANHandle Channel, TPCANBaudrate Btr0Btr1, TPCANType HwType, DWORD IOPort, WORD Interrupt);
+typedef TPCANStatus (__stdcall *pfnPcanUninitialize)(TPCANHandle Channel);
+typedef TPCANStatus (__stdcall *pfnPcanReset)(TPCANHandle Channel);
+typedef TPCANStatus (__stdcall *pfnPcanGetStatus)(TPCANHandle Channel);
+typedef TPCANStatus (__stdcall *pfnPcanRead)(TPCANHandle Channel, TPCANMsg* MessageBuffer, TPCANTimestamp* TimestampBuffer);
+typedef TPCANStatus (__stdcall *pfnPcanWrite)(TPCANHandle Channel, TPCANMsg* MessageBuffer);
+typedef TPCANStatus (__stdcall *pfnPcanGetValue)(TPCANHandle Channel, TPCANParameter Parameter, void* Buffer, DWORD BufferLength);
+typedef TPCANStatus (__stdcall *pfnPcanGetErrorText)(TPCANStatus Error, WORD Language, LPSTR Buffer);
+
+#define PCAN_USBBUS1            0x51U
+#define PCAN_USBBUS2            0x52U
+#define PCAN_USBBUS3            0x53U
+#define PCAN_USBBUS4            0x54U
+#define PCAN_USBBUS5            0x55U
+#define PCAN_USBBUS6            0x56U
+#define PCAN_USBBUS7            0x57U
+#define PCAN_USBBUS8            0x58U
+
+#define PCAN_BAUD_500K          0x001CU
+
+#define PCAN_ERROR_OK           0x00000U
+#define PCAN_ERROR_BUSOFF       0x00010U
+#define PCAN_ERROR_QRCVEMPTY    0x00020U
+#define PCAN_ERROR_ILLHW        0x01400U
+#define PCAN_ERROR_INITIALIZE   0x4000000U
+
+#define PCAN_MESSAGE_STANDARD   0x00U
+#define PCAN_MESSAGE_RTR        0x01U
+#define PCAN_MESSAGE_EXTENDED   0x02U
+#define PCAN_MESSAGE_STATUS     0x80U
+
+#define PCAN_API_VERSION        0x05U
+#define PCAN_CHANNEL_VERSION    0x06U
+#define PCAN_CHANNEL_CONDITION  0x0DU
+
+#define PCAN_CHANNEL_AVAILABLE  0x01U
+#define PCAN_CHANNEL_OCCUPIED   0x02U
+
+#define PCAN_LOGICAL_CHANNEL_ID 0x5043414EUL
+
+static std::string GetExeDir() {
+    char pathBuf[MAX_PATH] = {0};
+    DWORD len = GetModuleFileNameA(nullptr, pathBuf, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return ".";
+    std::string fullPath(pathBuf, len);
+    size_t slash = fullPath.find_last_of("\\/");
+    return (slash == std::string::npos) ? "." : fullPath.substr(0, slash);
+}
+
+static bool FileExistsA(const std::string& path) {
+    if (path.empty()) return false;
+    DWORD attr = GetFileAttributesA(path.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static std::string FindPcanBasicDllPath() {
+    std::string localDll = GetExeDir() + "\\PCANBasic.dll";
+    if (FileExistsA(localDll)) return localDll;
+
+    char foundBuf[MAX_PATH] = {0};
+    DWORD n = SearchPathA(nullptr, "PCANBasic.dll", nullptr, MAX_PATH, foundBuf, nullptr);
+    if (n > 0 && n < MAX_PATH && FileExistsA(foundBuf)) return std::string(foundBuf, n);
+
+    std::string sysDll = "C:\\Windows\\System32\\PCANBasic.dll";
+    if (FileExistsA(sysDll)) return sysDll;
+    return "";
+}
+
+static bool ParsePcanVirtualPath(const std::string& spec, TPCANHandle& outCh, std::string& outDllPath) {
+    outCh = PCAN_USBBUS1;
+    outDllPath.clear();
+    if (spec.size() < 5) return false;
+    std::string prefix = spec.substr(0, 5);
+    std::transform(prefix.begin(), prefix.end(), prefix.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (prefix != "pcan:") return false;
+
+    std::string rest = spec.substr(5);
+    size_t bar = rest.find('|');
+    std::string chPart = (bar == std::string::npos) ? rest : rest.substr(0, bar);
+    std::string dllPart = (bar == std::string::npos) ? "" : rest.substr(bar + 1);
+    if (!chPart.empty()) {
+        unsigned long parsed = std::strtoul(chPart.c_str(), nullptr, 0);
+        if (parsed >= PCAN_USBBUS1 && parsed <= PCAN_USBBUS8) {
+            outCh = static_cast<TPCANHandle>(parsed);
+        }
+    }
+    if (!dllPart.empty()) outDllPath = dllPart;
+    else outDllPath = FindPcanBasicDllPath();
+    return true;
+}
+
+// --- Software ISO 15765-2 (ISO-TP) helpers for PCAN-USB ---
+struct IsoTpRxState {
+    bool active = false;
+    size_t expectedLen = 0;
+    unsigned char nextSeq = 1;
+    std::vector<unsigned char> payload;
+};
+
+enum class IsoTpRxResult {
+    Ignored,
+    NeedFlowControl,
+    InProgress,
+    Complete,
+    Error
+};
+
+static bool IsoTpBuildSingleOrFirstFrame(const std::vector<unsigned char>& req, unsigned char outData[8], size_t& outOffset) {
+    if (req.empty() || req.size() > 4095) return false;
+    std::fill(outData, outData + 8, 0x00);
+    if (req.size() <= 7) {
+        outData[0] = static_cast<unsigned char>(req.size() & 0x0F);
+        std::copy(req.begin(), req.end(), outData + 1);
+        outOffset = req.size();
+    } else {
+        outData[0] = static_cast<unsigned char>(0x10 | ((req.size() >> 8) & 0x0F));
+        outData[1] = static_cast<unsigned char>(req.size() & 0xFF);
+        std::copy(req.begin(), req.begin() + 6, outData + 2);
+        outOffset = 6;
+    }
+    return true;
+}
+
+static bool IsoTpBuildConsecutiveFrame(const std::vector<unsigned char>& req, size_t& offset, unsigned char seqNum, unsigned char outData[8]) {
+    if (offset >= req.size()) return false;
+    std::fill(outData, outData + 8, 0x00);
+    outData[0] = static_cast<unsigned char>(0x20 | (seqNum & 0x0F));
+    size_t chunk = (std::min)(static_cast<size_t>(7), req.size() - offset);
+    std::copy(req.begin() + offset, req.begin() + offset + chunk, outData + 1);
+    offset += chunk;
+    return true;
+}
+
+static IsoTpRxResult IsoTpFeedRxFrame(IsoTpRxState& st, const unsigned char* data, unsigned char len, std::vector<unsigned char>& outCompletePayload) {
+    if (!data || len < 1) return IsoTpRxResult::Ignored;
+    unsigned char pci = data[0];
+    unsigned char frameType = pci & 0xF0;
+
+    if (frameType == 0x00) {
+        size_t sfLen = pci & 0x0F;
+        if (sfLen == 0 || sfLen > 7 || 1 + sfLen > len) return IsoTpRxResult::Error;
+        st = IsoTpRxState{};
+        outCompletePayload.assign(data + 1, data + 1 + sfLen);
+        return IsoTpRxResult::Complete;
+    }
+    if (frameType == 0x10) {
+        if (len < 8) return IsoTpRxResult::Error;
+        size_t totalLen = ((static_cast<size_t>(pci & 0x0F)) << 8) | data[1];
+        if (totalLen < 7 || totalLen > 4095) return IsoTpRxResult::Error;
+        st.active = true;
+        st.expectedLen = totalLen;
+        st.nextSeq = 1;
+        st.payload.assign(data + 2, data + 8);
+        return IsoTpRxResult::NeedFlowControl;
+    }
+    if (frameType == 0x20) {
+        if (!st.active) return IsoTpRxResult::Ignored;
+        unsigned char seq = pci & 0x0F;
+        if (seq != (st.nextSeq & 0x0F)) {
+            st = IsoTpRxState{};
+            return IsoTpRxResult::Error;
+        }
+        st.nextSeq = static_cast<unsigned char>((st.nextSeq + 1) & 0x0F);
+        for (unsigned char i = 1; i < len && st.payload.size() < st.expectedLen; ++i) {
+            st.payload.push_back(data[i]);
+        }
+        if (st.payload.size() >= st.expectedLen) {
+            outCompletePayload = std::move(st.payload);
+            st = IsoTpRxState{};
+            return IsoTpRxResult::Complete;
+        }
+        return IsoTpRxResult::InProgress;
+    }
+    return IsoTpRxResult::Ignored;
+}
+
 std::string JsonString(const std::string& value) {
     std::ostringstream out;
     out << char(34);
@@ -198,11 +395,44 @@ std::vector<J2534DeviceInfo> EnumerateJ2534Devices() {
         }
         RegCloseKey(hRoot);
     }
-    if (list.empty()) {
+    bool hasRealJ2534 = !list.empty();
+    std::string pcanDll = FindPcanBasicDllPath();
+    bool hasAvailablePcan = false;
+    if (!pcanDll.empty()) {
+        HMODULE hPcan = LoadLibraryA(pcanDll.c_str());
+        if (hPcan) {
+            auto fnInit = reinterpret_cast<pfnPcanInitialize>(GetProcAddress(hPcan, "CAN_Initialize"));
+            auto fnGetVal = reinterpret_cast<pfnPcanGetValue>(GetProcAddress(hPcan, "CAN_GetValue"));
+            if (fnInit && fnGetVal) {
+                for (int idx = 1; idx <= 4; ++idx) {
+                    TPCANHandle ch = static_cast<TPCANHandle>(PCAN_USBBUS1 + (idx - 1));
+                    DWORD cond = 0;
+                    if (fnGetVal(ch, PCAN_CHANNEL_CONDITION, &cond, sizeof(cond)) == PCAN_ERROR_OK) {
+                        if ((cond & PCAN_CHANNEL_AVAILABLE) || (cond & PCAN_CHANNEL_OCCUPIED)) {
+                            std::ostringstream idBuf, pathBuf, nameBuf;
+                            idBuf << "PCAN_USBBUS" << idx;
+                            nameBuf << "PEAK PCAN-USB Ch" << idx << ((cond & PCAN_CHANNEL_OCCUPIED) ? " [In Use]" : " (CAN Only)");
+                            pathBuf << "pcan:0x" << std::hex << std::uppercase << ch << std::dec << "|" << pcanDll;
+                            list.push_back({idBuf.str(), nameBuf.str(), "PEAK-System", pathBuf.str(), true});
+                            hasAvailablePcan = true;
+                        }
+                    }
+                }
+                if (!hasAvailablePcan) {
+                    list.push_back({"PCAN_USBBUS1", "PEAK PCAN-USB Ch1 (CAN Only)", "PEAK-System", "pcan:0x51|" + pcanDll, true});
+                    hasAvailablePcan = true;
+                }
+            }
+            FreeLibrary(hPcan);
+        }
+    }
+    if (!hasAvailablePcan) {
+        list.push_back({"PCAN_USBBUS1", "PEAK PCAN-USB (Install 32-bit PCANBasic.dll)", "PEAK-System", "pcan:0x51|PCANBasic.dll", false});
+    }
+    if (!hasRealJ2534 && !hasAvailablePcan) {
         std::string fallback = "C:\\Program Files (x86)\\Drew Technologies, Inc\\J2534\\MongoosePro JLR\\monpj432.dll";
-        DWORD attr = GetFileAttributesA(fallback.c_str());
-        bool fileOk = (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
-        list.push_back({"MongoosePro JLR", "MongoosePro JLR", "Drew Technologies Inc.", fallback, fileOk});
+        bool fileOk = FileExistsA(fallback);
+        list.insert(list.begin(), {"MongoosePro JLR", "MongoosePro JLR", "Drew Technologies Inc.", fallback, fileOk});
     }
     return list;
 }
@@ -224,6 +454,18 @@ public:
     pfnPassThruReadVersion ptReadVer = nullptr;
     pfnPassThruGetLastError ptGetErr = nullptr;
 
+    // PCAN-Basic backend state (CAN-only adapter with software ISO-TP)
+    bool isPcanMode = false;
+    TPCANHandle pcanChannel = PCAN_USBBUS1;
+    pfnPcanInitialize pcanInit = nullptr;
+    pfnPcanUninitialize pcanUninit = nullptr;
+    pfnPcanReset pcanReset = nullptr;
+    pfnPcanGetStatus pcanGetStatus = nullptr;
+    pfnPcanRead pcanRead = nullptr;
+    pfnPcanWrite pcanWrite = nullptr;
+    pfnPcanGetValue pcanGetValue = nullptr;
+    pfnPcanGetErrorText pcanGetErrorText = nullptr;
+
     unsigned long devId = 0;
     bool isConnected = false;
     std::string activeDllPath = "C:\\Program Files (x86)\\Drew Technologies, Inc\\J2534\\MongoosePro JLR\\monpj432.dll";
@@ -232,12 +474,42 @@ public:
     double cachedEcuVbatt = std::numeric_limits<double>::quiet_NaN();
     unsigned long lastRawVbattMv = 0;
 
+    bool ResolvePcanExportsLocked(HMODULE mod, TPCANHandle ch) {
+        auto fnInit = reinterpret_cast<pfnPcanInitialize>(GetProcAddress(mod, "CAN_Initialize"));
+        auto fnUninit = reinterpret_cast<pfnPcanUninitialize>(GetProcAddress(mod, "CAN_Uninitialize"));
+        auto fnReset = reinterpret_cast<pfnPcanReset>(GetProcAddress(mod, "CAN_Reset"));
+        auto fnStatus = reinterpret_cast<pfnPcanGetStatus>(GetProcAddress(mod, "CAN_GetStatus"));
+        auto fnRead = reinterpret_cast<pfnPcanRead>(GetProcAddress(mod, "CAN_Read"));
+        auto fnWrite = reinterpret_cast<pfnPcanWrite>(GetProcAddress(mod, "CAN_Write"));
+        auto fnGetVal = reinterpret_cast<pfnPcanGetValue>(GetProcAddress(mod, "CAN_GetValue"));
+        auto fnErr = reinterpret_cast<pfnPcanGetErrorText>(GetProcAddress(mod, "CAN_GetErrorText"));
+        if (!fnInit || !fnUninit || !fnRead || !fnWrite) return false;
+        pcanInit = fnInit;
+        pcanUninit = fnUninit;
+        pcanReset = fnReset;
+        pcanGetStatus = fnStatus;
+        pcanRead = fnRead;
+        pcanWrite = fnWrite;
+        pcanGetValue = fnGetVal;
+        pcanGetErrorText = fnErr;
+        pcanChannel = ch;
+        isPcanMode = true;
+        return true;
+    }
+
     void UnloadLocked() {
-        if (isConnected && ptClose && devId != 0) {
+        if (isPcanMode) {
+            if (isConnected && pcanUninit) {
+                pcanUninit(pcanChannel);
+            }
+        } else if (isConnected && ptClose && devId != 0) {
             ptClose(devId);
         }
         devId = 0;
         isConnected = false;
+        isPcanMode = false;
+        pcanChannel = PCAN_USBBUS1;
+        cachedEcuVbatt = std::numeric_limits<double>::quiet_NaN();
         fwVer.clear();
         dllVer.clear();
         apiVer.clear();
@@ -252,6 +524,14 @@ public:
         ptIoctl = nullptr;
         ptReadVer = nullptr;
         ptGetErr = nullptr;
+        pcanInit = nullptr;
+        pcanUninit = nullptr;
+        pcanReset = nullptr;
+        pcanGetStatus = nullptr;
+        pcanRead = nullptr;
+        pcanWrite = nullptr;
+        pcanGetValue = nullptr;
+        pcanGetErrorText = nullptr;
         if (hMod) {
             FreeLibrary(hMod);
             hMod = NULL;
@@ -259,7 +539,24 @@ public:
     }
 
     bool InitLocked() {
-        if (hMod) return ptOpen && ptClose && ptConnect && ptDisconnect && ptStartFilter && ptStopFilter && ptWrite && ptRead && ptIoctl;
+        if (hMod) {
+            if (isPcanMode) return pcanInit && pcanUninit && pcanRead && pcanWrite;
+            return ptOpen && ptClose && ptConnect && ptDisconnect && ptStartFilter && ptStopFilter && ptWrite && ptRead && ptIoctl;
+        }
+        TPCANHandle parsedCh = PCAN_USBBUS1;
+        std::string realPcanDll;
+        if (ParsePcanVirtualPath(activeDllPath, parsedCh, realPcanDll)) {
+            if (realPcanDll.empty()) realPcanDll = "PCANBasic.dll";
+            hMod = LoadLibraryA(realPcanDll.c_str());
+            if (!hMod) return false;
+            if (!ResolvePcanExportsLocked(hMod, parsedCh)) {
+                FreeLibrary(hMod);
+                hMod = NULL;
+                return false;
+            }
+            return true;
+        }
+
         hMod = LoadLibraryA(activeDllPath.c_str());
         if (!hMod) return false;
 
@@ -275,7 +572,19 @@ public:
         ptReadVer = (pfnPassThruReadVersion)GetProcAddress(hMod, "PassThruReadVersion");
         ptGetErr = (pfnPassThruGetLastError)GetProcAddress(hMod, "PassThruGetLastError");
 
-        return ptOpen && ptClose && ptConnect && ptDisconnect && ptStartFilter && ptStopFilter && ptWrite && ptRead && ptIoctl;
+        if (ptOpen && ptClose && ptConnect && ptDisconnect && ptStartFilter && ptStopFilter && ptWrite && ptRead && ptIoctl) {
+            return true;
+        }
+        // Fallback: if user manually selected PCANBasic.dll via the DLL... box
+        if (ResolvePcanExportsLocked(hMod, PCAN_USBBUS1)) {
+            ptOpen = nullptr; ptClose = nullptr; ptConnect = nullptr; ptDisconnect = nullptr;
+            ptStartFilter = nullptr; ptStopFilter = nullptr; ptWrite = nullptr; ptRead = nullptr;
+            ptIoctl = nullptr; ptReadVer = nullptr; ptGetErr = nullptr;
+            return true;
+        }
+        FreeLibrary(hMod);
+        hMod = NULL;
+        return false;
     }
 
     bool Init() {
@@ -295,6 +604,33 @@ public:
     bool ConnectDeviceLocked() {
         if (isConnected) return true;
         if (!InitLocked()) return false;
+
+        if (isPcanMode) {
+            TPCANStatus st = pcanInit(pcanChannel, PCAN_BAUD_500K, 0, 0, 0);
+            if (st != PCAN_ERROR_OK) {
+                char errBuf[256] = {};
+                if (pcanGetErrorText) pcanGetErrorText(st, 0x09, errBuf);
+                std::cerr << "[-] PCAN-Basic CAN_Initialize failed (ch=0x" << std::hex << pcanChannel
+                          << ", st=0x" << st << std::dec << "): " << errBuf << std::endl;
+                return false;
+            }
+            devId = PCAN_LOGICAL_CHANNEL_ID;
+            isConnected = true;
+            char apiBuf[128] = {}, chBuf[256] = {};
+            if (pcanGetValue && pcanGetValue(0, PCAN_API_VERSION, apiBuf, sizeof(apiBuf) - 1) == PCAN_ERROR_OK) {
+                dllVer = std::string("PCAN-Basic ") + apiBuf;
+            } else {
+                dllVer = "PCAN-Basic API";
+            }
+            if (pcanGetValue && pcanGetValue(pcanChannel, PCAN_CHANNEL_VERSION, chBuf, sizeof(chBuf) - 1) == PCAN_ERROR_OK && chBuf[0]) {
+                fwVer = std::string(chBuf) + " (500k CAN Only)";
+            } else {
+                fwVer = "PCAN-USB 500k (CAN Only)";
+            }
+            apiVer = "PCAN-Basic";
+            if (pcanReset) pcanReset(pcanChannel);
+            return true;
+        }
 
         unsigned long newId = 0;
         long ret = ptOpen(NULL, &newId);
@@ -318,6 +654,26 @@ public:
     double ReadBatteryVoltage() {
         std::lock_guard<std::mutex> lock(mtx);
         if (!ConnectDeviceLocked()) return std::numeric_limits<double>::quiet_NaN();
+        if (isPcanMode) {
+            if (pcanGetStatus) {
+                TPCANStatus st = pcanGetStatus(pcanChannel);
+                if ((st & PCAN_ERROR_ILLHW) != 0 || (st & PCAN_ERROR_INITIALIZE) != 0) {
+                    if (pcanUninit) pcanUninit(pcanChannel);
+                    devId = 0;
+                    isConnected = false;
+                    fwVer.clear(); dllVer.clear(); apiVer.clear();
+                    cachedEcuVbatt = std::numeric_limits<double>::quiet_NaN();
+                    return std::numeric_limits<double>::quiet_NaN();
+                }
+                if ((st & PCAN_ERROR_BUSOFF) != 0 && pcanReset) {
+                    pcanReset(pcanChannel);
+                }
+            }
+            if (!std::isnan(cachedEcuVbatt) && cachedEcuVbatt >= 8.0 && cachedEcuVbatt <= 18.0) {
+                return cachedEcuVbatt;
+            }
+            return std::numeric_limits<double>::quiet_NaN();
+        }
         unsigned long vbattMv = 0;
         if (ptIoctl(devId, READ_VBATT, NULL, &vbattMv) == 0) {
             lastRawVbattMv = vbattMv;
@@ -346,6 +702,7 @@ public:
         response.clear();
         valid = false;
         if (!ConnectDeviceLocked()) return 8;
+        if (isPcanMode) return 0x10; // ERR_NOT_SUPPORTED (PCAN-USB is CAN-only, no Pin 7 K-Line)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         unsigned long channel = 0;
         long result = ptConnect(devId, ISO14230, 0, 10400, &channel);
@@ -387,6 +744,7 @@ public:
         outCh = 0;
         outFilterId = 0;
         if (!ConnectDeviceLocked()) return false;
+        if (isPcanMode) return false; // PCAN-USB is CAN-only, no Pin 7 K-Line
 
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (ptConnect(devId, ISO14230, 0, 10400, &outCh) != 0) return false;
@@ -529,6 +887,16 @@ public:
         outFilterId = 0;
         if (txId > 0x7FF || rxId > 0x7FF) return false;
         if (!ConnectDeviceLocked()) return false;
+        if (isPcanMode) {
+            for (int d = 0; d < 256; ++d) {
+                TPCANMsg dummy = {};
+                TPCANTimestamp ts = {};
+                if (pcanRead(pcanChannel, &dummy, &ts) == PCAN_ERROR_QRCVEMPTY) break;
+            }
+            outCh = PCAN_LOGICAL_CHANNEL_ID;
+            outFilterId = 1;
+            return true;
+        }
 
         long connRet = ptConnect(devId, ISO15765, 0, 500000, &outCh);
         if (connRet != 0) {
@@ -577,6 +945,7 @@ public:
     }
 
     void CloseIso15765ChannelLocked(unsigned long ch, unsigned long filterId) {
+        if (isPcanMode) return; // Keep PCAN-USB 500k channel open across ECU probes
         if (ch != 0) {
             if (filterId != 0) ptStopFilter(ch, filterId);
             ptDisconnect(ch);
@@ -584,9 +953,148 @@ public:
         }
     }
 
+    bool WritePcanFrameLocked(unsigned long canId, const unsigned char data[8]) {
+        TPCANMsg msg = {};
+        msg.ID = canId;
+        msg.MSGTYPE = PCAN_MESSAGE_STANDARD;
+        msg.LEN = 8;
+        std::copy(data, data + 8, msg.DATA);
+        TPCANStatus st = pcanWrite(pcanChannel, &msg);
+        if (st != PCAN_ERROR_OK) {
+            char errBuf[256] = {};
+            if (pcanGetErrorText) pcanGetErrorText(st, 0x09, errBuf);
+            std::cerr << "[-] PCAN-Basic CAN_Write failed (tx=0x" << std::hex << canId
+                      << ", st=0x" << st << std::dec << "): " << errBuf << std::endl;
+            return false;
+        }
+        return true;
+    }
+
+    bool TransactPcanIsoTpLocked(unsigned long txId, unsigned long rxId,
+                                 const std::vector<unsigned char>& req, std::vector<unsigned char>& resp,
+                                 unsigned long timeoutMs) {
+        resp.clear();
+        if (!pcanRead || !pcanWrite || req.empty() || req.size() > 4095 || txId > 0x7FF || rxId > 0x7FF) return false;
+
+        for (int d = 0; d < 64; ++d) {
+            TPCANMsg dummy = {};
+            TPCANTimestamp ts = {};
+            if (pcanRead(pcanChannel, &dummy, &ts) == PCAN_ERROR_QRCVEMPTY) break;
+        }
+
+        unsigned char txData[8] = {};
+        size_t txOffset = 0;
+        if (!IsoTpBuildSingleOrFirstFrame(req, txData, txOffset)) return false;
+        if (!WritePcanFrameLocked(txId, txData)) return false;
+
+        // Multi-frame TX: wait for Flow Control frames from rxId and send remaining Consecutive Frames
+        if (txOffset < req.size()) {
+            unsigned char seq = 1;
+            while (txOffset < req.size()) {
+                unsigned char bs = 0;
+                unsigned long stMinMs = 0;
+                bool gotFc = false;
+                auto fcDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
+                while (std::chrono::steady_clock::now() < fcDeadline) {
+                    TPCANMsg rxMsg = {};
+                    TPCANTimestamp ts = {};
+                    TPCANStatus st = pcanRead(pcanChannel, &rxMsg, &ts);
+                    if (st == PCAN_ERROR_QRCVEMPTY) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                        continue;
+                    }
+                    if (st != PCAN_ERROR_OK) {
+                        if (st & PCAN_ERROR_BUSOFF) {
+                            if (pcanReset) pcanReset(pcanChannel);
+                            return false;
+                        }
+                        continue;
+                    }
+                    if ((rxMsg.MSGTYPE & (PCAN_MESSAGE_EXTENDED | PCAN_MESSAGE_RTR | PCAN_MESSAGE_STATUS)) != 0) continue;
+                    if (rxMsg.ID != rxId || rxMsg.LEN < 3) continue;
+                    if ((rxMsg.DATA[0] & 0xF0) != 0x30) continue;
+                    unsigned char fs = rxMsg.DATA[0] & 0x0F;
+                    if (fs == 1) { // WAIT
+                        fcDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
+                        continue;
+                    }
+                    if (fs != 0) return false; // OVERFLOW or invalid
+                    bs = rxMsg.DATA[1];
+                    unsigned char stMin = rxMsg.DATA[2];
+                    if (stMin <= 0x7F) stMinMs = stMin;
+                    else if (stMin >= 0xF1 && stMin <= 0xF9) stMinMs = 1;
+                    gotFc = true;
+                    break;
+                }
+                if (!gotFc) return false;
+
+                unsigned int sentInBlock = 0;
+                while (txOffset < req.size()) {
+                    if (stMinMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(stMinMs));
+                    if (!IsoTpBuildConsecutiveFrame(req, txOffset, seq, txData)) return false;
+                    if (!WritePcanFrameLocked(txId, txData)) return false;
+                    seq = static_cast<unsigned char>((seq + 1) & 0x0F);
+                    sentInBlock++;
+                    if (bs > 0 && sentInBlock >= bs && txOffset < req.size()) break;
+                }
+            }
+        }
+
+        // RX: wait for Single Frame or First Frame + Consecutive Frames from rxId
+        IsoTpRxState rxState;
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+        while (std::chrono::steady_clock::now() < deadline) {
+            TPCANMsg rxMsg = {};
+            TPCANTimestamp ts = {};
+            TPCANStatus st = pcanRead(pcanChannel, &rxMsg, &ts);
+            if (st == PCAN_ERROR_QRCVEMPTY) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                continue;
+            }
+            if (st != PCAN_ERROR_OK) {
+                if (st & PCAN_ERROR_BUSOFF) {
+                    if (pcanReset) pcanReset(pcanChannel);
+                    break;
+                }
+                continue;
+            }
+            if ((rxMsg.MSGTYPE & (PCAN_MESSAGE_EXTENDED | PCAN_MESSAGE_RTR | PCAN_MESSAGE_STATUS)) != 0) continue;
+            if (rxMsg.ID != rxId || rxMsg.LEN < 1) continue;
+
+            std::vector<unsigned char> payload;
+            IsoTpRxResult res = IsoTpFeedRxFrame(rxState, rxMsg.DATA, rxMsg.LEN, payload);
+            if (res == IsoTpRxResult::NeedFlowControl) {
+                unsigned char fcData[8] = {0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+                WritePcanFrameLocked(txId, fcData);
+                deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1200);
+                continue;
+            }
+            if (res == IsoTpRxResult::Complete) {
+                if (payload.empty()) continue;
+                if (payload[0] == 0x7F) {
+                    if (payload.size() < 3 || payload[1] != req[0]) continue;
+                    if (payload[2] == 0x78) {
+                        deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
+                        continue; // Response pending, extend P2* timeout
+                    }
+                    resp = std::move(payload);
+                    return true;
+                } else {
+                    if (!MatchPositiveKwpResponse(req, payload)) continue;
+                    resp = std::move(payload);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool TransactIso15765Locked(unsigned long channelId, unsigned long txId, unsigned long rxId,
                                 const std::vector<unsigned char>& req, std::vector<unsigned char>& resp,
                                 unsigned long timeoutMs) {
+        if (isPcanMode) {
+            return TransactPcanIsoTpLocked(txId, rxId, req, resp, timeoutMs);
+        }
         resp.clear();
         if (channelId == 0 || req.empty() || req.size() > 4124 || txId > 0x7FF || rxId > 0x7FF) return false;
 
@@ -1037,7 +1545,7 @@ struct CompleteLiveData {
 CompleteLiveData QueryCompleteLiveData() {
     CompleteLiveData data;
     data.vbatt = g_diag.ReadBatteryVoltage();
-    if (!std::isnan(data.vbatt)) {
+    if (!std::isnan(data.vbatt) || g_diag.isConnected) {
         data.connected = true;
     }
 
@@ -2573,15 +3081,6 @@ ProcedureResult AutoDetectSuzukiVehicle() {
     return res;
 }
 
-std::string GetExeDir() {
-    char pathBuf[MAX_PATH] = {0};
-    DWORD len = GetModuleFileNameA(nullptr, pathBuf, MAX_PATH);
-    if (len == 0 || len >= MAX_PATH) return ".";
-    std::string fullPath(pathBuf, len);
-    size_t slash = fullPath.find_last_of("\\/");
-    return (slash == std::string::npos) ? "." : fullPath.substr(0, slash);
-}
-
 std::string LoadEmbeddedResource(int resId) {
     HRSRC hRes = FindResourceA(nullptr, MAKEINTRESOURCEA(resId), RT_RCDATA);
     if (!hRes) return "";
@@ -2867,8 +3366,12 @@ void HandleClient(SOCKET clientSock) {
                << ",\"dll\":" << JsonString(g_diag.dllVer)
                << ",\"voltage\":" << JsonNumber(v, 2)
                << ",\"message\":" << JsonString(ok
-                   ? (g_diag.isConnected ? ("J2534 cihazi baglandi: " + g_diag.activeDeviceName) : ("J2534 DLL yuklendi (" + g_diag.activeDeviceName + "), ancak USB cihazi yanit vermedi."))
-                   : ("J2534 DLL yuklenemedi: " + dllPath))
+                   ? (g_diag.isConnected
+                       ? (g_diag.isPcanMode
+                           ? ("PCAN-USB baglandi (500 kbps CAN Only): " + g_diag.activeDeviceName)
+                           : ("J2534 cihazi baglandi: " + g_diag.activeDeviceName))
+                       : ("DLL yuklendi (" + g_diag.activeDeviceName + "), ancak USB cihazi yanit vermedi."))
+                   : ("Arayuz DLL yuklenemedi: " + dllPath))
                << "}";
             body = ss.str();
         }
@@ -3566,6 +4069,41 @@ int main(int argc, char** argv)
             j24bStates.count("HF-UNLOCKMODE") != 0 || j24bStates.count("HF-AUTOLOCK") != 0 ||
             !hasUnsup("HF-UNLOCKMODE") || !hasUnsup("HF-AUTOLOCK")) {
             return 50;
+        }
+        // Regression test: PCAN virtual path parser & software ISO-TP SF/MF (including seq wrap) round-trip
+        TPCANHandle parsedPcanCh = 0;
+        std::string parsedPcanPath;
+        if (!ParsePcanVirtualPath("pcan:0x52|C:\\Windows\\SysWOW64\\PCANBasic.dll", parsedPcanCh, parsedPcanPath) ||
+            parsedPcanCh != PCAN_USBBUS2 || parsedPcanPath != "C:\\Windows\\SysWOW64\\PCANBasic.dll" ||
+            ParsePcanVirtualPath("C:\\Program Files (x86)\\Scanmatik\\smj2534.dll", parsedPcanCh, parsedPcanPath)) {
+            return 51;
+        }
+        for (const std::vector<unsigned char>& orig : std::vector<std::vector<unsigned char>>{
+                {0x22, 0xF1, 0x90},
+                []() {
+                    std::vector<unsigned char> v(120);
+                    for (size_t i = 0; i < v.size(); ++i) v[i] = static_cast<unsigned char>((i * 7 + 3) & 0xFF);
+                    return v;
+                }()
+             }) {
+            unsigned char frame[8] = {};
+            size_t off = 0;
+            if (!IsoTpBuildSingleOrFirstFrame(orig, frame, off)) return 51;
+            IsoTpRxState rxSt;
+            std::vector<unsigned char> out;
+            IsoTpRxResult r = IsoTpFeedRxFrame(rxSt, frame, 8, out);
+            if (orig.size() <= 7) {
+                if (r != IsoTpRxResult::Complete || out != orig) return 51;
+            } else {
+                if (r != IsoTpRxResult::NeedFlowControl) return 51;
+                unsigned char seq = 1;
+                while (off < orig.size()) {
+                    if (!IsoTpBuildConsecutiveFrame(orig, off, seq, frame)) return 51;
+                    seq = static_cast<unsigned char>((seq + 1) & 0x0F);
+                    r = IsoTpFeedRxFrame(rxSt, frame, 8, out);
+                }
+                if (r != IsoTpRxResult::Complete || out != orig) return 51;
+            }
         }
         std::cout << "DB identity, numeric, support, computed, utility, active test, security and capture checks passed; no hardware opened" << std::endl;
         return 0;
