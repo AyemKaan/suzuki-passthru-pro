@@ -358,7 +358,7 @@ static std::string ReadRegStringValue(HKEY hKey, const char* valueName) {
     return "";
 }
 
-std::vector<J2534DeviceInfo> EnumerateJ2534Devices() {
+static std::vector<J2534DeviceInfo> EnumerateJ2534Devices(TPCANHandle ownOpenPcanCh = 0) {
     std::vector<J2534DeviceInfo> list;
     const char* regPaths[] = {
         "SOFTWARE\\WOW6432Node\\PassThruSupport.04.04",
@@ -403,31 +403,29 @@ std::vector<J2534DeviceInfo> EnumerateJ2534Devices() {
         if (hPcan) {
             auto fnInit = reinterpret_cast<pfnPcanInitialize>(GetProcAddress(hPcan, "CAN_Initialize"));
             auto fnGetVal = reinterpret_cast<pfnPcanGetValue>(GetProcAddress(hPcan, "CAN_GetValue"));
-            if (fnInit && fnGetVal) {
-                for (int idx = 1; idx <= 4; ++idx) {
+            if (fnInit) {
+                for (int idx = 1; idx <= 8; ++idx) {
                     TPCANHandle ch = static_cast<TPCANHandle>(PCAN_USBBUS1 + (idx - 1));
                     DWORD cond = 0;
-                    if (fnGetVal(ch, PCAN_CHANNEL_CONDITION, &cond, sizeof(cond)) == PCAN_ERROR_OK) {
-                        if ((cond & PCAN_CHANNEL_AVAILABLE) || (cond & PCAN_CHANNEL_OCCUPIED)) {
-                            std::ostringstream idBuf, pathBuf, nameBuf;
-                            idBuf << "PCAN_USBBUS" << idx;
-                            nameBuf << "PEAK PCAN-USB Ch" << idx << ((cond & PCAN_CHANNEL_OCCUPIED) ? " [In Use]" : " (CAN Only)");
-                            pathBuf << "pcan:0x" << std::hex << std::uppercase << ch << std::dec << "|" << pcanDll;
-                            list.push_back({idBuf.str(), nameBuf.str(), "PEAK-System", pathBuf.str(), true});
-                            hasAvailablePcan = true;
-                        }
+                    bool condOk = fnGetVal && (fnGetVal(ch, PCAN_CHANNEL_CONDITION, &cond, sizeof(cond)) == PCAN_ERROR_OK);
+                    bool detected = condOk && ((cond & PCAN_CHANNEL_AVAILABLE) || (cond & PCAN_CHANNEL_OCCUPIED));
+                    if (idx <= 2 || detected) {
+                        bool busyElsewhere = condOk && (cond & PCAN_CHANNEL_OCCUPIED) && !(cond & PCAN_CHANNEL_AVAILABLE) && (ch != ownOpenPcanCh);
+                        std::ostringstream idBuf, pathBuf, nameBuf;
+                        idBuf << "PCAN_USBBUS" << idx;
+                        nameBuf << "PEAK PCAN-USB Ch" << idx << (busyElsewhere ? " [In Use]" : " (CAN Only)");
+                        pathBuf << "pcan:0x" << std::hex << std::uppercase << ch << std::dec << "|" << pcanDll;
+                        list.push_back({idBuf.str(), nameBuf.str(), "PEAK-System", pathBuf.str(), true});
+                        hasAvailablePcan = true;
                     }
-                }
-                if (!hasAvailablePcan) {
-                    list.push_back({"PCAN_USBBUS1", "PEAK PCAN-USB Ch1 (CAN Only)", "PEAK-System", "pcan:0x51|" + pcanDll, true});
-                    hasAvailablePcan = true;
                 }
             }
             FreeLibrary(hPcan);
         }
     }
     if (!hasAvailablePcan) {
-        list.push_back({"PCAN_USBBUS1", "PEAK PCAN-USB (Install 32-bit PCANBasic.dll)", "PEAK-System", "pcan:0x51|PCANBasic.dll", false});
+        list.push_back({"PCAN_USBBUS1", "PEAK PCAN-USB Ch1 (Install 32-bit PCANBasic.dll)", "PEAK-System", "pcan:0x51|PCANBasic.dll", false});
+        list.push_back({"PCAN_USBBUS2", "PEAK PCAN-USB Ch2 (Install 32-bit PCANBasic.dll)", "PEAK-System", "pcan:0x52|PCANBasic.dll", false});
     }
     if (!hasRealJ2534 && !hasAvailablePcan) {
         std::string fallback = "C:\\Program Files (x86)\\Drew Technologies, Inc\\J2534\\MongoosePro JLR\\monpj432.dll";
@@ -3327,7 +3325,7 @@ void HandleClient(SOCKET clientSock) {
         body = ss.str();
     }
     else if (method == "GET" && path == "/api/j2534/devices") {
-        auto devs = EnumerateJ2534Devices();
+        auto devs = EnumerateJ2534Devices((g_diag.isConnected && g_diag.isPcanMode) ? g_diag.pcanChannel : 0);
         std::ostringstream ss;
         ss << "{\"activeName\":" << JsonString(g_diag.activeDeviceName)
            << ",\"activeDll\":" << JsonString(g_diag.activeDllPath)
@@ -4070,11 +4068,15 @@ int main(int argc, char** argv)
             !hasUnsup("HF-UNLOCKMODE") || !hasUnsup("HF-AUTOLOCK")) {
             return 50;
         }
-        // Regression test: PCAN virtual path parser & software ISO-TP SF/MF (including seq wrap) round-trip
+        // Regression test: PCAN virtual path parser (Ch1/Ch2/Ch8) & software ISO-TP SF/MF (including seq wrap) round-trip
         TPCANHandle parsedPcanCh = 0;
         std::string parsedPcanPath;
-        if (!ParsePcanVirtualPath("pcan:0x52|C:\\Windows\\SysWOW64\\PCANBasic.dll", parsedPcanCh, parsedPcanPath) ||
+        if (!ParsePcanVirtualPath("pcan:0x51|C:\\Windows\\SysWOW64\\PCANBasic.dll", parsedPcanCh, parsedPcanPath) ||
+            parsedPcanCh != PCAN_USBBUS1 || parsedPcanPath != "C:\\Windows\\SysWOW64\\PCANBasic.dll" ||
+            !ParsePcanVirtualPath("pcan:0x52|C:\\Windows\\SysWOW64\\PCANBasic.dll", parsedPcanCh, parsedPcanPath) ||
             parsedPcanCh != PCAN_USBBUS2 || parsedPcanPath != "C:\\Windows\\SysWOW64\\PCANBasic.dll" ||
+            !ParsePcanVirtualPath("pcan:0x58|C:\\Windows\\SysWOW64\\PCANBasic.dll", parsedPcanCh, parsedPcanPath) ||
+            parsedPcanCh != PCAN_USBBUS8 || parsedPcanPath != "C:\\Windows\\SysWOW64\\PCANBasic.dll" ||
             ParsePcanVirtualPath("C:\\Program Files (x86)\\Scanmatik\\smj2534.dll", parsedPcanCh, parsedPcanPath)) {
             return 51;
         }

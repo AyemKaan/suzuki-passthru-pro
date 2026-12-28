@@ -8,7 +8,7 @@
 **Lead Engineer:** [Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer](https://kaanyildirim.com/)  
 **Zero External Dependencies · Native C++ Server Engine · Standalone SAE J2534 Stack**
 
-[![Release](https://img.shields.io/badge/Release-v2.28.06--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
+[![Release](https://img.shields.io/badge/Release-v2.28.07--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 [![Engineer](https://img.shields.io/badge/Engineer-Ayem%20Kaan%20Yildirim-0284c7.svg)](https://kaanyildirim.com/)
 [![Website](https://img.shields.io/badge/Website-kaanyildirim.com-10b981.svg)](https://kaanyildirim.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com)
@@ -168,7 +168,7 @@ Compatible with any SAE J2534-1 / J2534-2 compliant PassThru adapter running on 
 - **Allscanner:** VCX SE, VCX Nano
 - **Chipsoft:** J2534 Pro / Lite
 - **Generic:** Any PassThru device registered under Windows `Software\PassThruSupport.04.04`
-- **PEAK-System PCAN-USB (Native `PCANBasic.dll`):** Built-in 32-bit `PCANBasic.dll` backend with software ISO 15765-2 (ISO-TP) single/multi-frame support at **500 kbps CAN** — *(CAN-only: no Pin 7 K-Line or KL30 battery voltage reading; install 32-bit `PCANBasic.dll` into `SysWOW64` or place it next to `suzuki_diag_server.exe`)*
+- **PEAK-System PCAN-USB (Native `PCANBasic.dll`):** Built-in 32-bit `PCANBasic.dll` backend with software ISO 15765-2 (ISO-TP) single/multi-frame support at **500 kbps CAN**. Ch1 & Ch2 always listed (supports dual-channel PCAN-USB Pro / Pro FD; Ch3–Ch8 auto-detected) — *(CAN-only: no Pin 7 K-Line or KL30 battery voltage reading; install 32-bit `PCANBasic.dll` into `SysWOW64` or place it next to `suzuki_diag_server.exe`)*
 
 ---
 
@@ -176,7 +176,7 @@ Compatible with any SAE J2534-1 / J2534-2 compliant PassThru adapter running on 
 
 ### 1. Pre-Compiled Standalone Release (Ready to Use)
 Download the standalone portable release archive directly from this repository:
-- **Download Ready-to-Run Package (Latest):** [Suzuki PassThru Pro v2.28.06 (BETA Release)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/tag/v2.28.06-beta) *(Previous releases: [All Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases))*
+- **Download Ready-to-Run Package (Latest):** [Suzuki PassThru Pro v2.28.07 (BETA Release)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/tag/v2.28.07-beta) *(Previous releases: [All Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases))*
 
 **Setup Steps:**
 1. Download `suzuki_diag_server.exe` directly (or extract it from the `.zip` archive) — you can place the single `.exe` file anywhere (e.g., on your Desktop), no other files are required.
