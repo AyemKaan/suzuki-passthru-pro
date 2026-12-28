@@ -15,6 +15,7 @@
 [![Protocols](https://img.shields.io/badge/Protocols-ISO%2015765%20(CAN)%20%7C%20ISO%2014230%20(K--Line)%20%7C%20ISO%2014229%20(UDS)-orange.svg)](https://github.com)
 [![Hardware](https://img.shields.io/badge/Hardware-SAE%20J2534%20PassThru-success.svg)](https://github.com)
 [![Language](https://img.shields.io/badge/Language-English%20(Default)%20%7C%20T%C3%BCrk%C3%A7e-blueviolet.svg)](https://github.com)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 </div>
 
@@ -189,7 +190,7 @@ Download the standalone portable release archive directly from this repository:
 - **100% Single-File Portable EXE:** No Python, Node.js, .NET runtime, external HTML/JS files, or web server installation required — everything is compiled/embedded inside `suzuki_diag_server.exe`.
 - **Embedded Web Server:** High-speed native C++ HTTP server handling all ISO PassThru frame arbitration internally.
 - **Client Interface:** Single-page responsive dashboard embedded inside the EXE (`RCDATA`) running locally with zero internet dependency.
-- **Licensing:** Distributed under the terms of [`LICENSE.md`](LICENSE.md) for personal vehicle diagnostic evaluation.
+- **Licensing:** Distributed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0`). Derivative works and redistributions must remain open source under the same license.
 
 ---
 
