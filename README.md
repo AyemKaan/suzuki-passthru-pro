@@ -177,6 +177,9 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 
 ## Quick Start & Download
 
+> [!NOTE]
+> **Windows Defender / SmartScreen False Positive Notice:** Because this is an unsigned open-source C++ executable, Windows Defender may occasionally show an ML heuristic warning (`Trojan:Win32/Wacatac.B!ml`) or SmartScreen prompt. You can verify the official **SHA-256** checksum listed on each Release, inspect the public GitHub Actions CI build artifact, or compile directly from source with `build_diag.cmd`.
+
 ### 1. Pre-Compiled Standalone Release
 - **Latest Release:** [Suzuki PassThru Pro v2.28.07-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
