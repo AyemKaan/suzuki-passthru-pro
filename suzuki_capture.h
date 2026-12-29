@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Suzuki PassThru Pro (J2534 Diagnostic Suite)
+// Copyright (C) 2026 Ayem Kaan Yildirim <https://kaanyildirim.com>
+// Repository: https://github.com/AyemKaan/suzuki-passthru-pro
+// Licensed under the GNU General Public License v3.0 (see LICENSE).
+
 #pragma once
 
 bool ParseCapturedPayloads(const std::string& text,std::map<std::string,std::vector<unsigned char>>& payloads){
