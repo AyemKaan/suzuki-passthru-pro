@@ -204,6 +204,8 @@ suzuki_diag_server.exe --check-identity
 
 Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0`). Redistributions and derivative works must remain open source under the same license.
 
+**Additional Attribution Term (GPL-3.0 Section 7(b)):** In accordance with Section 7(b) of the GNU GPL-3.0, all redistributions and modified versions must preserve the reasonable legal notices and author attributions (`Ayem Kaan Yildirim`, `https://kaanyildirim.com`, and `https://github.com/AyemKaan/suzuki-passthru-pro`) in source files and in the Appropriate Legal Notices displayed by the web UI and console output.
+
 ---
 
 ## Engineering & Lead Developer
