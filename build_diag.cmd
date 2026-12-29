@@ -1,4 +1,13 @@
 @echo off
+@rem ============================================================================
+@rem Suzuki PassThru Pro - J2534 Diagnostic Suite
+@rem Author  : Ayem Kaan Yildirim
+@rem Website : https://kaanyildirim.com/
+@rem Repo    : https://github.com/AyemKaan/suzuki-passthru-pro
+@rem Copyright (C) 2026 Ayem Kaan Yildirim - Licensed under GNU GPL-3.0
+@rem SPDX-License-Identifier: GPL-3.0-or-later
+@rem GPL-3.0 Sec. 7(b): Mandatory attribution - retain Ayem Kaan Yildirim, https://kaanyildirim.com/ & https://github.com/AyemKaan/suzuki-passthru-pro in all copies, UIs & forks.
+@rem ============================================================================
 if exist "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" (
     call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64_x86
 ) else (

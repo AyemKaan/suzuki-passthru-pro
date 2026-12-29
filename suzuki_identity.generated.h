@@ -1,3 +1,12 @@
+// ============================================================================
+// Suzuki PassThru Pro — J2534 Diagnostic Suite
+// Author  : Kaan Yıldırım (Ayem Kaan Yildirim)
+// Website : https://kaanyildirim.com/
+// Repo    : https://github.com/AyemKaan/suzuki-passthru-pro
+// Copyright (C) 2026 Kaan Yıldırım (Ayem Kaan Yildirim) — Licensed under GNU GPL-3.0
+// SPDX-License-Identifier: GPL-3.0-or-later
+// GPL-3.0 Sec. 7(b): Mandatory attribution — retain Kaan Yıldırım, https://kaanyildirim.com/ & https://github.com/AyemKaan/suzuki-passthru-pro in all copies, UIs & forks.
+// ============================================================================
 #pragma once
 struct DbIdentityRecord { int baseId; int variantId; const char* cid; const char* name; const char* model; const char* attributes; const char* partNumber; };
 static const DbIdentityRecord kDbIdentities[] = {

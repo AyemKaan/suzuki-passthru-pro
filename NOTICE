@@ -1,0 +1,48 @@
+NOTICE — Mandatory Author Attribution & Legal Notice Preservation
+==================================================================
+
+Suzuki PassThru Pro — J2534 Diagnostic Suite
+Copyright (C) 2026 Kaan Yıldırım (Ayem Kaan Yildirim)
+Website : https://kaanyildirim.com/
+GitHub  : https://github.com/AyemKaan
+Repo    : https://github.com/AyemKaan/suzuki-passthru-pro
+License : GNU General Public License v3.0 (GPL-3.0)
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Additional Terms under GNU GPL-3.0 Section 7(b)
+-----------------------------------------------
+
+Pursuant to Section 7(b) of the GNU General Public License, version 3
+(requiring preservation of specified reasonable legal notices or author
+attributions in that material or in the Appropriate Legal Notices displayed
+by works containing it), the following additional terms apply to this work
+and any modified or derivative work based on it:
+
+1. Source Code & Header Preservation:
+   Every copy, fork, redistribution, or derivative work must retain intact
+   all copyright headers, this NOTICE file, and the following author
+   attribution lines:
+     - Author  : Kaan Yıldırım (Ayem Kaan Yildirim)
+     - Website : https://kaanyildirim.com/
+     - GitHub  : https://github.com/AyemKaan/suzuki-passthru-pro
+
+2. User Interface ("Appropriate Legal Notices") Preservation:
+   Any interactive web interface, GUI, mobile app, exported report, or
+   console startup banner displaying this software (or a derivative work
+   containing any portion of it) must visibly retain the original author
+   attribution ("Kaan Yıldırım" / "Ayem Kaan Yildirim"), website link
+   ("https://kaanyildirim.com/"), and source repository link
+   ("https://github.com/AyemKaan/suzuki-passthru-pro") in its Appropriate Legal Notices (e.g. header bar,
+   footer, or About screen).
+
+3. Documentation Preservation:
+   Any accompanying README, release notes, hardware notes, or documentation
+   must clearly credit Kaan Yıldırım as the original author and link to both
+   https://kaanyildirim.com/ and https://github.com/AyemKaan/suzuki-passthru-pro.
+
+4. Derivative Works & Removal of Attribution:
+   Per GNU GPL-3.0 Sections 4, 5, and 8, redistributing or modifying this
+   software without preserving the above notices and attribution, or
+   attempting to relicense or distribute modified versions as closed-source
+   or proprietary software, automatically terminates your rights under the
+   license and constitutes copyright infringement.
