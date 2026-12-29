@@ -3,6 +3,7 @@
 // Copyright (C) 2026 Ayem Kaan Yildirim <https://kaanyildirim.com>
 // Repository: https://github.com/AyemKaan/suzuki-passthru-pro
 // Licensed under the GNU General Public License v3.0 (see LICENSE).
+// Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
 #include "suzuki_utilities.generated.h"
