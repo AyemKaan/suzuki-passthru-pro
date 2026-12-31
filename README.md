@@ -217,5 +217,11 @@ Developed and engineered by **[Ayem Kaan Yildirim](https://kaanyildirim.com/)**
 
 ---
 
+## Code Signing Policy
+
+Free open-source code signing workflow prepared for [SignPath.io](https://signpath.io) / [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for provenance, team roles, privacy policy, and signature verification instructions (`Get-AuthenticodeSignature .\suzuki_diag_server.exe`).
+
+---
+
 ## Disclaimer
 This project is an independent open-source diagnostic tool for standard SAE J2534 PassThru and PEAK PCAN-USB hardware. It is not affiliated with, sponsored by, or endorsed by Suzuki Motor Corporation. All trademarks belong to their respective owners. Provided strictly "AS IS" under BETA testing terms.
