@@ -80,7 +80,7 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 
 **Suzuki PassThru Pro** is a portable, single-file Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
 
-- **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon, embedded diagnostic header catalogs, and static C++ runtime (`/MT`) built directly inside — copy the `.exe` anywhere (e.g., Desktop) and run with zero external dependencies.
+- **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon, and embedded diagnostic header catalogs built directly inside (linked against the standard Windows Universal CRT `/MD`) — copy the `.exe` anywhere (e.g., Desktop) and run with no external app files required.
 - **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching to **Español** and **Türkçe**.
 - **Multi-Protocol Engine:** Supports **ISO 15765-4 CAN (500 kbps)**, **ISO 14230-4 K-Line Pin 7 (Fast Init @ 10,400 baud)**, and **ISO 14229 UDS**, plus a built-in software **ISO 15765-2 (ISO-TP)** stack for `PCANBasic.dll`.
 
@@ -196,7 +196,7 @@ build_diag.cmd
 suzuki_diag_server.exe --check-identity
 ```
 
-`build_diag.cmd` embeds `index.html`, `suzuki_diag_server.ico`, version resources (`suzuki_diag_server.rc`), and all generated headers into a single standalone 32-bit `/MT` `/O2 /LTCG` executable (`suzuki_diag_server.exe`). `--check-identity` runs offline regression tests (database lookups, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, and software ISO-TP round-trips) without opening hardware.
+`build_diag.cmd` embeds `index.html`, `suzuki_diag_server.ico`, version resources (`suzuki_diag_server.rc`), and all generated headers into a single standalone 32-bit `/MD` `/O2 /LTCG` executable (`suzuki_diag_server.exe`). `--check-identity` runs offline regression tests (database lookups, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, and software ISO-TP round-trips) without opening hardware.
 
 ---
 
