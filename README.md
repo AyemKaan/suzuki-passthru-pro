@@ -8,13 +8,13 @@
 **Lead Engineer:** [Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer](https://kaanyildirim.com/)  
 **Zero External Dependencies · Native C++ Server Engine · Standalone SAE J2534 & PEAK PCAN-USB Stack**
 
-[![Release](https://img.shields.io/badge/Release-v2.28.08--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.28.09--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Engineer](https://img.shields.io/badge/Engineer-Ayem%20Kaan%20Yildirim-0284c7.svg)](https://kaanyildirim.com/)
 [![Website](https://img.shields.io/badge/Website-kaanyildirim.com-10b981.svg)](https://kaanyildirim.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Protocols](https://img.shields.io/badge/Protocols-ISO%2015765%20(CAN)%20%7C%20ISO%2014230%20(K--Line)%20%7C%20ISO%2014229%20(UDS)-orange.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
 [![Hardware](https://img.shields.io/badge/Hardware-SAE%20J2534%20%7C%20PEAK%20PCAN--USB-success.svg)](https://github.com/AyemKaan/suzuki-passthru-pro#hardware-requirements--supported-interfaces)
-[![Language](https://img.shields.io/badge/Language-English%20(Default)%20%7C%20T%C3%BCrk%C3%A7e-blueviolet.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
+[![Language](https://img.shields.io/badge/Language-English%20(Default)%20%7C%20Espa%C3%B1ol%20%7C%20T%C3%BCrk%C3%A7e-blueviolet.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 </div>
@@ -81,7 +81,7 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 **Suzuki PassThru Pro** is a portable, single-file Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
 
 - **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon, embedded diagnostic header catalogs, and static C++ runtime (`/MT`) built directly inside — copy the `.exe` anywhere (e.g., Desktop) and run with zero external dependencies.
-- **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching to **Türkçe**.
+- **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching to **Español** and **Türkçe**.
 - **Multi-Protocol Engine:** Supports **ISO 15765-4 CAN (500 kbps)**, **ISO 14230-4 K-Line Pin 7 (Fast Init @ 10,400 baud)**, and **ISO 14229 UDS**, plus a built-in software **ISO 15765-2 (ISO-TP)** stack for `PCANBasic.dll`.
 
 ---
@@ -178,11 +178,11 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 ## Quick Start & Download
 
 ### 1. Pre-Compiled Standalone Release
-- **Latest Release:** [Suzuki PassThru Pro v2.28.08-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+- **Latest Release:** [Suzuki PassThru Pro v2.28.09-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 
 **Steps:**
-1. Download `suzuki_diag_server.exe` directly (or extract it from `Suzuki_PassThru_Pro_v2.28.08_Beta.zip`) — no other files are required.
+1. Download `suzuki_diag_server.exe` directly (or extract it from `Suzuki_PassThru_Pro_v2.28.09_Beta.zip`) — no other files are required.
 2. Plug in your J2534 PassThru or PCAN-USB interface and connect it to the vehicle OBD-II port.
 3. Turn **Ignition ON** (engine stopped for coding/calibrations; idling for live telemetry).
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).
