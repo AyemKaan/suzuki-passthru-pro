@@ -403,7 +403,7 @@ tr:hover td{background:#e0f2fe}
           </div>
         </div>
         <div class="pane">
-          <div class="pane-head"><span data-i="serviceLogTitle">Procedure & ECU Response Log</span></div>
+          <div class="pane-head"><span data-i="serviceLogTitle">Procedure & ECU Response Log</span><span style="display:flex;gap:4px"><button type="button" onclick="downloadSessionLog()" data-i="downloadLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Download Log (.txt)</button><button type="button" onclick="clearLogBox('serviceLog')" data-i="clearLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Clear</button></span></div>
           <pre id="serviceLog" class="log-box">--</pre>
         </div>
       </div>
@@ -498,12 +498,12 @@ tr:hover td{background:#e0f2fe}
       <pre id="captureResult" class="log-box" style="min-height:64px;max-height:110px;border-radius:3px">Yalnız kayıtlı veri; ECU sorgusu göndermez. / Offline only; no ECU requests.</pre>
       <div class="split">
         <div class="pane">
-          <div class="pane-head"><span>K-Line Doğrudan Erişim (ISO14230 Fast Init · Pin 7 · 10400 baud)</span></div>
+          <div class="pane-head"><span>K-Line Doğrudan Erişim (ISO14230 Fast Init · Pin 7 · 10400 baud)</span><span style="display:flex;gap:4px"><button type="button" onclick="downloadSessionLog()" data-i="downloadLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Download Log (.txt)</button><button type="button" onclick="clearLogBox('klineOutput')" data-i="clearLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Clear</button></span></div>
           <div id="klineButtons" class="kline-grid"></div>
           <pre id="klineOutput" class="log-box">--</pre>
         </div>
         <div class="pane">
-          <div class="pane-head"><span data-i="ecuToolsTitle">ECM Kimlik (21 80 / 1A 8E) & Local ID Okuma</span></div>
+          <div class="pane-head"><span data-i="ecuToolsTitle">ECM Kimlik (21 80 / 1A 8E) & Local ID Okuma</span><span style="display:flex;gap:4px"><button type="button" onclick="downloadSessionLog()" data-i="downloadLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Download Log (.txt)</button><button type="button" onclick="clearLogBox('rawOutput')" data-i="clearLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Clear</button></span></div>
           <div class="action-bar" style="border:none;border-bottom:1px solid #94a3b8">
             <div class="toolbar-group">
               <button id="ident" class="primary" data-i="ident">ECM Kimliğini Oku</button>
@@ -608,7 +608,7 @@ tr:hover td{background:#e0f2fe}
               </div>
             </div>
           </div>
-          <div class="pane-head"><span data-i="codingLogTitle">BCM Coding & Immobilizer Execution Log</span></div>
+          <div class="pane-head"><span data-i="codingLogTitle">BCM Coding & Immobilizer Execution Log</span><span style="display:flex;gap:4px"><button type="button" onclick="downloadSessionLog()" data-i="downloadLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Download Log (.txt)</button><button type="button" onclick="clearLogBox('codingLog')" data-i="clearLogBtn" style="padding:1px 7px;font-size:10.5px;min-height:20px">Clear</button></span></div>
           <pre id="codingLog" class="log-box">--</pre>
         </div>
       </div>
@@ -683,6 +683,7 @@ tr:{
   adas_calib:'ADAS Ön Kamera / Radar / Kör Nokta (BSM) & 360 AVM Kalibrasyon Başlatma',adasCond:'Araç düz zeminde, hedef/kalibrasyon koşulu hazır, kontak AÇIK (31 01 C0 01)',
   clear:'Tüm Kontrol Ünitelerinde Arıza Kodlarını Temizle',clearCond:'Kontak AÇIK, motor çalışmıyor (14 FF FF FF / 14 FF 00 / 14 40 00)',
   serviceLogTitle:'Prosedür ve ECU Yanıt Günlüğü',ecuToolsTitle:'ECM Kimlik (21 80 / 1A 8E) & Local ID Okuma',
+  downloadLogBtn:'Log İndir (.txt)',clearLogBtn:'Temizle',
   ident:'ECM Kimliğini Oku',discover:'Local ID Tara (21 01..FE)',startRaw:'Ham Akışı Başlat',stopRaw:'Ham Akışı Durdur',
   ready:'BAĞLI',offline:'YOK',unavailable:'SUNUCU YOK',working:'İşlem yürütülüyor...',done:'Hazır',failed:'Hata',
   notRead:'Tarama bekleniyor ("Tüm Kontrol Ünitelerini Tara" butonuna basın)',emptyDtc:'Arıza kodu (DTC) bulunmadı.',
@@ -752,6 +753,7 @@ en:{
   adas_calib:'ADAS Front Camera / Radar / Blind Spot (BSM) & 360 AVM Calibration Init',adasCond:'Vehicle on level ground, calibration target ready, IG ON (31 01 C0 01)',
   clear:'Clear Trouble Codes in All Control Units',clearCond:'Ignition ON, engine stopped (14 FF FF FF / 14 FF 00 / 14 40 00)',
   serviceLogTitle:'Procedure & ECU Response Log',ecuToolsTitle:'ECM Identification (21 80 / 1A 8E) & Local IDs',
+  downloadLogBtn:'Download Log (.txt)',clearLogBtn:'Clear',
   ident:'Read ECM ID',discover:'Scan Local IDs (21 01..FE)',startRaw:'Start Raw Stream',stopRaw:'Stop Raw Stream',
   ready:'ONLINE',offline:'OFFLINE',unavailable:'NO SERVER',working:'Executing...',done:'Ready',failed:'Error',
   notRead:'Waiting for scan (Click "Scan All Control Units")',emptyDtc:'No trouble codes (DTC) found.',
@@ -918,7 +920,7 @@ const hiddenFeaturesCatalog=[
   {id:'HF-BUZZER',code:'BCM 30 33 / 3B 2B',profiles:['gv_jb419d','gv_petrol','suzuki_can'],titleEn:'Lock / Unlock Acoustic Answerback (Buzzer / Horn / Siren)',titleTr:'Kapı Kilitleme / Açma Sesli Onay (Buzzer / Korna / Siren Sesi)',modelsEn:'Grand Vitara JB, Swift, SX4, Vitara, S-Cross (CAN + K-Line)',modelsTr:'Grand Vitara JB, Swift, SX4, Vitara, S-Cross (CAN + K-Line)',options:[{val:1,en:'ON (Keyless Buzzer Beep)',tr:'AÇIK (Keyless Buzzer Bip Sesi)'},{val:0,en:'OFF (Silent Lock/Unlock)',tr:'KAPALI (Sessiz Kilitleme/Açma)'},{val:2,en:'Horn Chirp Answerback ON',tr:'Korna Uyarı Sesi AÇIK'},{val:3,en:'Siren Chirp Answerback ON',tr:'Siren Uyarı Sesi AÇIK'}]},
   {id:'HF-FOLLOWHOME',code:'BCM 30 3B 08 02 / 3B 39',profiles:['gv_jb419d','gv_petrol','suzuki_can'],titleEn:'Guide Me Home / Follow Me Home Headlight Timer',titleTr:'Eve Kadar Takip (Follow Me Home) Far Gecikme Süresi',modelsEn:'Grand Vitara JB, Vitara, S-Cross, Swift CAN',modelsTr:'Grand Vitara JB, Vitara, S-Cross, Swift CAN',options:[{val:0,en:'OFF (0 sec)',tr:'KAPALI (0 sn)'},{val:1,en:'10 Seconds',tr:'10 Saniye'},{val:2,en:'15 Seconds',tr:'15 Saniye'},{val:3,en:'20 Seconds',tr:'20 Saniye'},{val:4,en:'25 Seconds',tr:'25 Saniye'},{val:5,en:'30 Seconds',tr:'30 Saniye'}]},
   {id:'HF-ESP-DYNO',code:'ABS 30 80 07 04',profiles:['gv_jb419d','gv_petrol','suzuki_can'],titleEn:'ESP Off-Road / Dyno Roller Test Mode (Temporary ESP Full Off)',titleTr:'ESP Off-Road / Dyno Test Modu (ESP Tam Devre Dışı Bırakma)',modelsEn:'Grand Vitara JB (ESP), Swift Sport, SX4, Vitara (ABS-04)',modelsTr:'Grand Vitara JB (ESP), Swift Sport, SX4, Vitara (ABS-04)',options:[{val:1,en:'Activate ESP Dyno / Off-Road Mode (30 80 07 04 04)',tr:'ESP Tam Devre Dışı Modunu Aç (30 80 07 04 04)'},{val:0,en:'Restore Normal ESP Operation (30 80 07 04 00)',tr:'Normal ESP Moduna Geri Dön (30 80 07 04 00)'}]},
-  {id:'HF-DRL',code:'BCM 30 36 / 3B 3F',profiles:['suzuki_can'],titleEn:'Daytime Running Lights (DRL) Activation',titleTr:'Gündüz Sürüş Farı (DRL) Aktivasyonu / İptali',modelsEn:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny JB74 (CAN BCM)',modelsTr:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny JB74 (CAN BCM)',options:[{val:1,en:'ON (DRL Enabled)',tr:'AÇIK (DRL Aktif)'},{val:0,en:'OFF (DRL Disabled)',tr:'KAPALI (DRL İptal)'}]},
+  {id:'HF-DRL',code:'BCM 30 36 / 3B 3F',profiles:['suzuki_can'],titleEn:'Daytime Running Lights (DRL) Activation',titleTr:'Gündüz Sürüş Farı (DRL) Aktivasyonu / İptali',modelsEn:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny JB74 (CAN BCM)',modelsTr:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny JB74 (CAN BCM)',options:[{val:1,en:'ON — DRL Enabled (30 36 08 80 80)',tr:'AÇIK — DRL Aktif (30 36 08 80 80)'},{val:0,en:'OFF — DRL Disabled (30 36 08 80 00)',tr:'KAPALI — DRL İptal (30 36 08 80 00)'}]},
   {id:'HF-LANEFLASH',code:'BCM 30 35 08 20',profiles:['suzuki_can'],titleEn:'Comfort Turn Signal (Lane Change Flash Count)',titleTr:'Konfor Sinyali (Tek Dokunuş Şerit Değiştirme Sinyal Sayısı)',modelsEn:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny (CAN BCM)',modelsTr:'Vitara, S-Cross, Swift, Baleno, Ignis, Jimny (CAN BCM)',options:[{val:3,en:'4 Flashes (+3 Comfort)',tr:'4 Kez Yanıp Sönme (+3 Konfor)'},{val:2,en:'3 Flashes (+2 Standard)',tr:'3 Kez Yanıp Sönme (+2 Standart)'},{val:1,en:'2 Flashes (+1 Short)',tr:'2 Kez Yanıp Sönme (+1 Kısa)'},{val:0,en:'OFF (Single Flash)',tr:'KAPALI (Tek Sinyal)'}]},
   {id:'HF-MIRROR',code:'BCM 30 33 08 20',profiles:['suzuki_can'],titleEn:'Auto Folding Side Mirrors on Door Lock',titleTr:'Kumandadan Kilitleyince Otomatik Katlanır Yan Aynalar',modelsEn:'Vitara, S-Cross, Swift AZG/A2L, Baleno (CAN BCM)',modelsTr:'Vitara, S-Cross, Swift AZG/A2L, Baleno (CAN BCM)',options:[{val:1,en:'ON (Fold on Lock)',tr:'AÇIK (Kilitleyince Katla)'},{val:0,en:'OFF (Manual Fold Button Only)',tr:'KAPALI (Sadece İç Tuşla Katla)'}]},
   {id:'HF-CORNER',code:'BCM 30 31 08 04',profiles:['suzuki_can'],titleEn:'Cornering Fog Lights (Steering / Turn Linked)',titleTr:'Dönüşe Duyarlı Viraj Aydınlatma Sis Farları (Cornering Light)',modelsEn:'Vitara, S-Cross, Swift, Baleno (CAN BCM)',modelsTr:'Vitara, S-Cross, Swift, Baleno (CAN BCM)',options:[{val:1,en:'ON (Cornering Fog Active)',tr:'AÇIK (Viraj Sis Farı Aktif)'},{val:0,en:'OFF (Disabled)',tr:'KAPALI (Devre Dışı)'}]},
@@ -1053,9 +1055,8 @@ function renderCodingForVehicle(){
         const featTitle=lang==='tr'?item.titleTr:item.titleEn;
         if(!confirm((lang==='tr'?'Bu gizli özellik / BCM kodlaması araca yazılacak. Kontak AÇIK mı?\n\nÖzellik: ':'Write this hidden feature / BCM coding to the vehicle? Ensure Ignition is ON.\n\nFeature: ')+featTitle+'\n -> '+optText)) return;
         stopPolling();
-        $('codingLog').textContent=t('working');
         const r=await api('/api/coding/write','POST',{featureId:item.id,option:sel.value},45000);
-        $('codingLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+        appendLog('codingLog',item.id+' -> '+optText,(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
         if(r.success){
           bcmDecodedState[item.id]=parseInt(sel.value,10);
           renderCodingForVehicle();
@@ -1326,13 +1327,50 @@ function renderMetrics(){
   }
 }
 
+const sessionLogs=[];
+function appendLog(boxId,label,text){
+  const ts=new Date().toTimeString().slice(0,8);
+  const entry='['+ts+'] --- '+label+' ---\n'+String(text||'').trim();
+  sessionLogs.push('['+boxId+'] '+entry);
+  const el=$(boxId);
+  if(el){
+    const prev=el.textContent.trim();
+    el.textContent=(!prev||prev==='--')?entry:(prev+'\n\n'+entry);
+    el.scrollTop=el.scrollHeight;
+  }
+}
+function clearLogBox(boxId){
+  const el=$(boxId);
+  if(el) el.textContent='--';
+}
+function downloadSessionLog(){
+  const now=new Date();
+  const stamp=now.toISOString().replace(/[:.]/g,'-').slice(0,19);
+  const header=[
+    'Suzuki PassThru Pro - Diagnostic Session Log',
+    'Timestamp: '+now.toISOString(),
+    'Interface: '+(state.status?.activeDeviceName||state.status?.activeName||'--'),
+    'Profile: '+(state.activeProfile||'auto'),
+    'VIN: '+($('topbarVin')?.textContent?.trim()||'--'),
+    'Entries: '+sessionLogs.length,
+    '============================================================'
+  ].join('\n');
+  const body=sessionLogs.length?sessionLogs.join('\n\n'):'(No log entries recorded yet.)';
+  const blob=new Blob([header+'\n\n'+body+'\n'],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='suzuki_session_log_'+stamp+'.txt';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+
 function clearVehicleResults(){
   stopPolling();
   state.scan=null;state.live=null;state.dbLive=null;state.rawIds=[];
   bcmDecodedState={};bcmUnsupportedFeatures=new Set();
   renderScan();renderMetrics();
   $('identityPanel').hidden=true;
-  for(const id of ['rawOutput','klineOutput','serviceLog']){const element=$(id);if(element){element.textContent='--';element.hidden=false}}
 }
 function stopPolling(){
   state.liveOn=false;
@@ -1556,7 +1594,6 @@ if($('filterServiceByVehicle')) $('filterServiceByVehicle').onchange=()=>renderS
 if($('filterCodingByVehicle')) $('filterCodingByVehicle').onchange=()=>renderCodingForVehicle();
 if($('readCodingBtn')) $('readCodingBtn').onclick=()=>operation(async()=>{
   stopPolling();
-  $('codingLog').textContent=t('working');
   const r=await api('/api/coding/read','POST',null,35000);
   const st=r.states||r.decoded;
   bcmDecodedState=(st && typeof st==='object') ? st : {};
@@ -1565,7 +1602,7 @@ if($('readCodingBtn')) $('readCodingBtn').onclick=()=>operation(async()=>{
   $('codingReadStatus').textContent=r.ok
     ? ('BCM '+(r.source||r.protocol||'ONLINE')+' · '+(Object.keys(bcmDecodedState).length)+' readable'+(unsupCount>0?' · '+unsupCount+' unsupported (0xFF)':''))
     : (r.log?.[r.log.length-1]||r.message||'No BCM response');
-  $('codingLog').textContent=(Array.isArray(r.log)?r.log.join('\n')+'\n\n':'')+JSON.stringify(r,null,2);
+  appendLog('codingLog','Read BCM Coding (21 08 / 21 01)',(Array.isArray(r.log)?r.log.join('\n')+'\n\n':'')+JSON.stringify(r,null,2));
   renderCodingForVehicle();
 });
 if($('immoPinPreset')) $('immoPinPreset').onchange=()=>{
@@ -1600,9 +1637,8 @@ document.querySelectorAll('[data-immo]').forEach(btn=>{
       if(!confirm(warn)) return;
     }
     stopPolling();
-    $('codingLog').textContent=t('working');
     const r=await api('/api/immo/action','POST',{action:act,pin,seedKey,profile:state.activeProfile},45000);
-    $('codingLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+    appendLog('codingLog','IMMO: '+act,(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
     if(r?.activeProfileId && r.activeProfileId !== state.activeProfile){
       state.activeProfile=r.activeProfileId;
       updateImmobilizerModelView();
@@ -1642,6 +1678,11 @@ $('scan').onclick=()=>operation(async()=>{
     renderKline();
   }
   renderScan();
+  if(state.scan){
+    const mods=(state.scan.modules||[]).filter(m=>m.responsive).map(m=>m.shortName+' ('+m.canId+', '+m.dtcCount+' DTC)');
+    const dtcs=(state.scan.dtcs||[]).map(d=>d.system+' '+d.code+': '+d.title);
+    sessionLogs.push('[scan] ['+new Date().toTimeString().slice(0,8)+'] --- Full Vehicle Scan ---\nResponsive: '+(mods.join(' | ')||'None')+(dtcs.length?'\nDTCs:\n'+dtcs.join('\n'):'\nDTCs: None'));
+  }
   await showIdentity();
 });
 
@@ -1676,14 +1717,13 @@ async function runService(svcKey){
   if(!confirm(t('confirmService')+t(svcKey))) return;
   await operation(async()=>{
     stopPolling();
-    $('serviceLog').textContent=t('working');
     const d=await api(endpoints[svcKey],'POST',null,60000);
     if(d?.activeProfileId && d.activeProfileId!==state.activeProfile){
       state.activeProfile=d.activeProfileId;
       renderProfiles();
       renderKline();
     }
-    $('serviceLog').textContent=(d.message?d.message+'\n\n':'')+(Array.isArray(d.log)?d.log.join('\n'):JSON.stringify(d,null,2));
+    appendLog('serviceLog','Service: '+svcKey,(d.message?d.message+'\n\n':'')+(Array.isArray(d.log)?d.log.join('\n'):JSON.stringify(d,null,2)));
     if(!d.success){
       alert(d.message || (lang==='tr'?'İşlem tamamlanamadı.':'Operation failed.'));
       throw Error(d.message||'Failed');
@@ -1700,13 +1740,12 @@ document.querySelectorAll('[data-service]').forEach(btn=>{
 
 if($('imaReadBtn')) $('imaReadBtn').onclick=()=>operation(async()=>{
   stopPolling();
-  $('serviceLog').textContent=t('working');
   const r=await api('/api/injector/ima','POST',{action:'read'},30000);
   if(r.cyl1) $('imaCyl1').value=r.cyl1;
   if(r.cyl2) $('imaCyl2').value=r.cyl2;
   if(r.cyl3) $('imaCyl3').value=r.cyl3;
   if(r.cyl4) $('imaCyl4').value=r.cyl4;
-  $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+  appendLog('serviceLog','Injector IMA Read',(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
 });
 if($('imaWriteBtn')) $('imaWriteBtn').onclick=()=>operation(async()=>{
   const cyl1=($('imaCyl1').value||'').trim().toUpperCase();
@@ -1718,9 +1757,8 @@ if($('imaWriteBtn')) $('imaWriteBtn').onclick=()=>operation(async()=>{
     : 'Write Injector IMA calibration codes to ECM and reset ZFC adaptation?\nEnsure Ignition is ON (engine stopped).\n\nCyl1: '+cyl1+'\nCyl2: '+cyl2+'\nCyl3: '+cyl3+'\nCyl4: '+cyl4;
   if(!confirm(msg)) return;
   stopPolling();
-  $('serviceLog').textContent=t('working');
   const r=await api('/api/injector/ima','POST',{action:'write',cyl1,cyl2,cyl3,cyl4},45000);
-  $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+  appendLog('serviceLog','Injector IMA Write',(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
   if(!r.success) throw Error(r.message||'IMA write failed');
 });
 if($('vinInput')) $('vinInput').oninput=()=>{
@@ -1733,7 +1771,6 @@ if($('vinInput')) $('vinInput').oninput=()=>{
 
 if($('vinReadBtn')) $('vinReadBtn').onclick=()=>operation(async()=>{
   stopPolling();
-  $('serviceLog').textContent=t('working');
   const r=await api('/api/vin','POST',{action:'read'},25000);
   if(r.vin && r.vin!=='NOT_PROGRAMMED_OR_LOCKED'){
     $('vinInput').value=r.vin;
@@ -1743,10 +1780,10 @@ if($('vinReadBtn')) $('vinReadBtn').onclick=()=>operation(async()=>{
     const expl = lang==='tr'
       ? '\n\nBİLGİLENDİRME (Grand Vitara 1.9 DDiS / Bosch EDC16C39 F9Q):\nResmi mühendislik veri tabanına göre (Base 93), bu motor kontrol ünitesi fabrikasyon olarak elektronik VIN kaydını desteklememektedir (supports_vin_registration = false).\nŞasi numaranızı yukarıdaki kutuya girerek kaydedebilir veya üst durum çubuğundaki Şasi No alanına tıklayarak girebilirsiniz.'
       : '\n\nNOTE (Grand Vitara 1.9 DDiS / Bosch EDC16C39 F9Q):\nAccording to OEM engineering specifications (Base 93), this ECM variant does not store electronic VIN in memory (supports_vin_registration = false).\nYou can manually enter your VIN in the box above or click the Chassis/VIN badge in the topbar.';
-    $('serviceLog').textContent=(r.message?r.message:'')+(Array.isArray(r.log)?'\n'+r.log.join('\n'):'')+expl;
+    appendLog('serviceLog','VIN Read',(r.message?r.message:'')+(Array.isArray(r.log)?'\n'+r.log.join('\n'):'')+expl);
     return;
   }
-  $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+  appendLog('serviceLog','VIN Read',(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
 });
 if($('vinBox')) $('vinBox').onclick=()=>{
   const cur = $('topbarVin').textContent.trim();
@@ -1775,9 +1812,8 @@ if($('vinWriteBtn')) $('vinWriteBtn').onclick=()=>operation(async()=>{
     : 'Write 17-character VIN to ECM memory (3B 90 / 2E F1 90)?\nEnsure Ignition is ON (engine stopped).\n\nVIN: '+vin;
   if(!confirm(msg)) return;
   stopPolling();
-  $('serviceLog').textContent=t('working');
   const r=await api('/api/vin','POST',{action:'write',vin},35000);
-  $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+  appendLog('serviceLog','VIN Write',(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
   if(!r.success) throw Error(r.message||'VIN write failed');
 });
 
@@ -1805,9 +1841,8 @@ async function loadDbCatalog(){
       b.style.padding='3px 6px';
       b.onclick=()=>operation(async()=>{
         stopPolling();
-        $('serviceLog').textContent=t('working');
         const r=await api('/api/active-test/run','POST',{testName:tName,mode:mode,baseId:String(baseId)},30000);
-        $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+        appendLog('serviceLog','Active Test: '+tName+' ('+mode+')',(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
         if(!r.success) throw Error(r.message||'Failed');
       });
       return b;
@@ -1836,9 +1871,8 @@ async function loadDbCatalog(){
     b.onclick=()=>operation(async()=>{
       if(!confirm(t('confirmService')+u.code+' - '+title)) return;
       stopPolling();
-      $('serviceLog').textContent=t('working');
       const r=await api('/api/utility/run','POST',{code:u.code,baseId:String(baseId)},45000);
-      $('serviceLog').textContent=(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2));
+      appendLog('serviceLog','Utility: '+u.code,(r.message?r.message+'\n\n':'')+(Array.isArray(r.log)?r.log.join('\n'):JSON.stringify(r,null,2)));
       if(!r.success) throw Error(r.message||'Failed');
     });
     td.append(b);
@@ -1954,7 +1988,7 @@ $('dbLiveRead').onclick=()=>operation(async()=>{
   renderMetrics();
 });
 
-function rawResult(data){ $('rawOutput').textContent=JSON.stringify(data,null,2); }
+function rawResult(data){ appendLog('rawOutput','ECM Raw / ID',JSON.stringify(data,null,2)); }
 $('ident').onclick=()=>operation(async()=>rawResult(await api('/api/ecm/ident')));
 $('discover').onclick=()=>operation(async()=>{
   state.rawIds=[];
@@ -2007,9 +2041,8 @@ function renderKline(){
     const b=document.createElement('button');
     b.textContent=label;
     b.onclick=()=>operation(async()=>{
-      $('klineOutput').textContent=t('working');
       const r=await api('/api/kline/'+target,'POST');
-      $('klineOutput').textContent=JSON.stringify(r,null,2);
+      appendLog('klineOutput','K-Line: '+label,JSON.stringify(r,null,2));
     });
     box.append(b);
   }

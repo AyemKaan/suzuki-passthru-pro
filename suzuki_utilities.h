@@ -1049,16 +1049,19 @@ inline ProcedureResult ExecuteBcmAndTpmsService(bool tpmsMode) {
 
 // IPC-03 & IPC-04: Instrument Cluster Oil Reminder & Navigation Reset
 inline ProcedureResult ExecuteIpcServiceReset() {
-    int matchedBase = GetMatchedEcuBaseId();
-    if (matchedBase > 0 && IsUdsBase(matchedBase)) {
-        return ExecuteHexSequenceOnBase(197, "Gosterge Paneli (IPC) UDS Navigasyon Sifirlama (IPC-04 UDS)", {
-            {0x31, 0x01, 0xC0, 0x52, 0x00}
-        }, SequenceMode::RequireAll);
-    }
-    return ExecuteHexSequenceOnBase(47, "Gosterge Paneli (IPC) Yag Bakim Isigi & Navigasyon Sifirlama (IPC-03 / IPC-04)", {
+    ProcedureResult r47 = ExecuteHexSequenceOnBase(47, "Gosterge Paneli (IPC) Yag Bakim Isigi & Navigasyon Sifirlama (CAN 0x274 / Base 47)", {
         {0x30, 0x35, 0x08, 0x80, 0x00, 0x00, 0x00},
         {0x30, 0x31, 0x08, 0x08, 0x00, 0x00, 0x00}
     }, SequenceMode::TryFirstPositive);
+    if (r47.success) return r47;
+    ProcedureResult r197 = ExecuteHexSequenceOnBase(197, "Gosterge Paneli (IPC) UDS Yag Bakim / Navigasyon Sifirlama (CAN 0x795 / Base 197)", {
+        {0x31, 0x01, 0xC0, 0x52, 0x00},
+        {0x30, 0x35, 0x08, 0x80, 0x00, 0x00, 0x00}
+    }, SequenceMode::TryFirstPositive);
+    for (auto it = r47.log.rbegin(); it != r47.log.rend(); ++it) {
+        r197.log.insert(r197.log.begin(), *it);
+    }
+    return r197;
 }
 
 // ALC-01: Auto Headlamp Leveling Height Sensor Initialization
@@ -1623,14 +1626,24 @@ inline ProcedureResult ExecuteHiddenFeatureCoding(const std::string& featureId, 
         }, SequenceMode::RequireAll);
     }
     if (featureId == "HF-CLUSTER-THEME") {
-        if (optVal == 1) {
-            return ExecuteHexSequenceOnBase(142, "Hidden Feature: Cluster / Display Icon Color Theme (UDS ADM-04)", {
-                {0x31, 0x01, 0xC0, 0x11, 0x00}
-            }, SequenceMode::RequireAll);
+        std::vector<std::vector<unsigned char>> cmds = (optVal == 1)
+            ? std::vector<std::vector<unsigned char>>{{0x30, 0x05, 0x07, 0x40, 0x40, 0x00, 0x00}}
+            : std::vector<std::vector<unsigned char>>{{0x31, 0x01, 0xC0, 0x11, 0x00}};
+        std::string label = (optVal == 1)
+            ? "Hidden Feature: Cluster / Display Icon Color Theme (Switch Theme)"
+            : "Hidden Feature: Cluster / Display Icon Color Theme (Reset Theme)";
+        ProcedureResult r = ExecuteHexSequenceOnBase(142, label + " [ADM 0x79B / Base 142]", cmds, SequenceMode::RequireAll);
+        if (!r.success && r.step == "CAN_NO_RESPONSE") {
+            ProcedureResult r47 = ExecuteHexSequenceOnBase(47, label + " [IPC 0x274 / Base 47]", cmds, SequenceMode::RequireAll);
+            for (auto it = r.log.rbegin(); it != r.log.rend(); ++it) r47.log.insert(r47.log.begin(), *it);
+            if (!r47.success && r47.step == "CAN_NO_RESPONSE") {
+                ProcedureResult r197 = ExecuteHexSequenceOnBase(197, label + " [IPC UDS 0x795 / Base 197]", cmds, SequenceMode::RequireAll);
+                for (auto it = r47.log.rbegin(); it != r47.log.rend(); ++it) r197.log.insert(r197.log.begin(), *it);
+                return r197;
+            }
+            return r47;
         }
-        return ExecuteHexSequenceOnBase(142, "Hidden Feature: Cluster / Display Icon Color Theme (CAN ADM-04)", {
-            {0x30, 0x05, 0x07, 0x40, 0x40, 0x00, 0x00}
-        }, SequenceMode::RequireAll);
+        return r;
     }
     if (featureId == "HF-ESP-DYNO") {
         unsigned char st04 = (optVal == 0) ? 0x04 : 0x00;

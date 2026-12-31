@@ -4075,6 +4075,27 @@ int main(int argc, char** argv)
             !hasUnsup("HF-UNLOCKMODE") || !hasUnsup("HF-AUTOLOCK")) {
             return 50;
         }
+        // Regression test: 2013 Suzuki Swift Sport ZC32S (M16A) CAN BCM 21 08 62-byte payload
+        std::vector<unsigned char> zc32sBcm = {
+            0x61, 0x08, 0x3C, 0x81, 0xFF, 0xFF, 0xFF, 0x3D, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00,
+            0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x24, 0xA0, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0xFF,
+            0x00, 0x00, 0x0E, 0x07, 0x00, 0xFF, 0xFF, 0xFF, 0x01, 0xFF, 0x80, 0x0F,
+            0x20, 0x04
+        };
+        std::map<std::string, int> zc32sStates;
+        std::vector<std::string> zc32sUnsup;
+        DecodeBcm2108State(zc32sBcm, zc32sStates, zc32sUnsup);
+        auto hasZcUnsup = [&](const char* fid) {
+            return std::find(zc32sUnsup.begin(), zc32sUnsup.end(), fid) != zc32sUnsup.end();
+        };
+        if (zc32sStates["HF-LANEFLASH"] != 1 || zc32sStates["HF-UNLOCKMODE"] != 1 ||
+            zc32sStates["HF-ALARM"] != 0 || zc32sStates["HF-DRL"] != 0 ||
+            zc32sStates["HF-BUZZER"] != 0 || zc32sStates["HF-ANSWERLIGHT"] != 0 ||
+            !hasZcUnsup("HF-AUTOLOCK") || !hasZcUnsup("HF-MIRROR") || !hasZcUnsup("HF-FOLLOWHOME")) {
+            return 52;
+        }
         // Regression test: PCAN virtual path parser (Ch1/Ch2/Ch8) & software ISO-TP SF/MF (including seq wrap) round-trip
         TPCANHandle parsedPcanCh = 0;
         std::string parsedPcanPath;
