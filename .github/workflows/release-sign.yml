@@ -1,0 +1,98 @@
+name: Build, Sign & Publish Release (Windows x86)
+
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build/sign (e.g. v2.28.09-beta)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.release.tag_name || inputs.tag }}"
+          if (-not $tag) { throw "Release tag is empty!" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Release tag: $tag"
+
+      - name: Setup MSVC x86
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build standalone EXE (x86 /MD)
+        shell: cmd
+        run: call build_diag.cmd
+
+      - name: Run offline self-tests
+        shell: cmd
+        run: suzuki_diag_server.exe --check-identity
+
+      - name: Upload unsigned artifact for SignPath
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: suzuki-passthru-pro-unsigned
+          path: suzuki_diag_server.exe
+          if-no-files-found: error
+
+      - name: Submit signing request to SignPath Foundation
+        id: signpath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: suzuki-passthru-pro
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ./signed-output
+
+      - name: Prepare release archive (standard default ZIP_DEFLATED)
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          if (Test-Path "./signed-output/suzuki_diag_server.exe") {
+            Copy-Item "./signed-output/suzuki_diag_server.exe" "./suzuki_diag_server.exe" -Force
+            Write-Host "Using SignPath-signed suzuki_diag_server.exe"
+          } else {
+            Write-Host "SIGNPATH_ORGANIZATION_ID not configured; packaging unsigned CI build."
+          }
+          New-Item -ItemType Directory -Force -Path "./dist" | Out-Null
+          $zipName = "Suzuki_PassThru_Pro_${tag}.zip"
+          python -c "import zipfile; files=('suzuki_diag_server.exe','README.md','LICENSE'); zf=zipfile.ZipFile(r'./dist/$zipName','w',compression=zipfile.ZIP_DEFLATED); [zf.write(f,arcname=f) for f in files]; zf.close()"
+          Copy-Item "./suzuki_diag_server.exe" "./dist/suzuki_diag_server.exe" -Force
+          $exeHash = (Get-FileHash -Path "./dist/suzuki_diag_server.exe" -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash -Path "./dist/$zipName" -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$zipHash  $zipName"
+            "$exeHash  suzuki_diag_server.exe"
+          ) | Set-Content -Path "./dist/SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "./dist/SHA256SUMS.txt"
+
+      - name: Upload signed release assets
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          files: |
+            ./dist/suzuki_diag_server.exe
+            ./dist/Suzuki_PassThru_Pro_${{ steps.meta.outputs.tag }}.zip
+            ./dist/SHA256SUMS.txt
