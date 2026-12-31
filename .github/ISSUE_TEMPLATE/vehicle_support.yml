@@ -1,0 +1,36 @@
+name: Vehicle / ECU Support Request
+description: Share logs/dumps to request support for a Suzuki model, ECU, or feature
+title: "[Vehicle Support]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sharing real ECU IDs and `21 08` dumps helps add accurate support without guessing!
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle (Model / Year / Engine / Transmission / Region)
+      placeholder: e.g. 2022 Suzuki Swift Sport ZC33S 1.4 K14C MT (Mexico)
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Interface / Adapter
+      placeholder: e.g. Scanmatik SM2 Pro, Godiag GD101, PCAN-USB
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: Requested Modules / Features
+      description: Which ECUs, calibrations, live parameters, or BCM features would you like supported?
+    validations:
+      required: true
+  - type: textarea
+    id: dumps
+    attributes:
+      label: Tab 1 ECU Part Numbers / BCM `21 08` Dump / Session Log
+      description: Paste your Tab 1 scan output, `21 08` raw hex response, or attach your exported `.txt` log.
+      render: text

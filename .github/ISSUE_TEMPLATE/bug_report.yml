@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected diagnostic response
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Tip: in `v2.28.08-beta+`, click **Download Log (.txt)** in Tab 3/4/5 to attach the full session log.
+  - type: input
+    id: version
+    attributes:
+      label: Release Version
+      placeholder: e.g. v2.28.09-beta
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Interface / Adapter (J2534 or PCAN-USB)
+      placeholder: e.g. MongoosePro JLR, Scanmatik SM2 Pro, Godiag GD101, PEAK PCAN-USB Ch1
+    validations:
+      required: true
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle (Model / Year / Engine)
+      placeholder: e.g. 2012 Suzuki Grand Vitara JB 2.4L Petrol (J24B)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected vs actual behavior and which tab/button you clicked.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Session Log / Console Output
+      description: Paste exported log text or attach the `.txt` file below.
+      render: text
