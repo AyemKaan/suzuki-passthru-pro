@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build/sign (e.g. v2.28.10-beta)"
+        description: "Release tag to build/sign (e.g. v2.28.11-beta)"
         required: true
         type: string
 
@@ -79,7 +79,7 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path "./dist" | Out-Null
           $zipName = "Suzuki_PassThru_Pro_${tag}.zip"
-          python -c "import zipfile; files=('suzuki_diag_server.exe','README.md','LICENSE'); zf=zipfile.ZipFile(r'./dist/$zipName','w',compression=zipfile.ZIP_DEFLATED); [zf.write(f,arcname=f) for f in files]; zf.close()"
+          python -c "import zipfile; files=('suzuki_diag_server.exe','index.html','README.md','LICENSE','NOTICE'); zf=zipfile.ZipFile(r'./dist/$zipName','w',compression=zipfile.ZIP_DEFLATED); [zf.write(f,arcname=f) for f in files]; zf.close()"
           Copy-Item "./suzuki_diag_server.exe" "./dist/suzuki_diag_server.exe" -Force
           $exeHash = (Get-FileHash -Path "./dist/suzuki_diag_server.exe" -Algorithm SHA256).Hash.ToLower()
           $zipHash = (Get-FileHash -Path "./dist/$zipName" -Algorithm SHA256).Hash.ToLower()

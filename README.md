@@ -8,7 +8,7 @@
 **Lead Engineer:** [Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer](https://kaanyildirim.com/)  
 **Zero External Dependencies · Native C++ Server Engine · Standalone SAE J2534 & PEAK PCAN-USB Stack**
 
-[![Release](https://img.shields.io/badge/Release-v2.28.10--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.28.11--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Engineer](https://img.shields.io/badge/Engineer-Ayem%20Kaan%20Yildirim-0284c7.svg)](https://kaanyildirim.com/)
 [![Website](https://img.shields.io/badge/Website-kaanyildirim.com-10b981.svg)](https://kaanyildirim.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
@@ -78,10 +78,10 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 
 ## Overview & Architecture
 
-**Suzuki PassThru Pro** is a portable, single-file Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
+**Suzuki PassThru Pro** is a portable Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
 
-- **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon, and embedded diagnostic header catalogs built directly inside (linked against the standard Windows Universal CRT `/MD`) — copy the `.exe` anywhere (e.g., Desktop) and run with no external app files required.
-- **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching to **Español** and **Türkçe**.
+- **Portable ZIP Package:** Compiled into a lightweight 32-bit Windows executable (`suzuki_diag_server.exe`) with the embedded diagnostic header catalogs built directly inside (linked against the standard Windows Universal CRT `/MD`), paired with the external `index.html` web UI in the same extracted folder (no HTML/JavaScript embedded inside PE `RCDATA`).
+- **Local Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) loaded from `index.html` alongside the executable, defaulting to **English** with one-click switching to **Español** and **Türkçe**.
 - **Multi-Protocol Engine:** Supports **ISO 15765-4 CAN (500 kbps)**, **ISO 14230-4 K-Line Pin 7 (Fast Init @ 10,400 baud)**, and **ISO 14229 UDS**, plus a built-in software **ISO 15765-2 (ISO-TP)** stack for `PCANBasic.dll`.
 
 ---
@@ -177,12 +177,12 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 
 ## Quick Start & Download
 
-### 1. Pre-Compiled Standalone Release
-- **Latest Release:** [Suzuki PassThru Pro v2.28.10-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+### 1. Pre-Compiled Portable Release
+- **Latest Release:** [Suzuki PassThru Pro v2.28.11-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 
 **Steps:**
-1. Download `Suzuki_PassThru_Pro_v2.28.10_Beta.zip` and extract `suzuki_diag_server.exe` — you can place the single `.exe` anywhere (no other files are required).
+1. Download `Suzuki_PassThru_Pro_v2.28.11_Beta.zip` and extract all files to a folder — keep `suzuki_diag_server.exe` and `index.html` together in that folder.
 2. Plug in your J2534 PassThru or PCAN-USB interface and connect it to the vehicle OBD-II port.
 3. Turn **Ignition ON** (engine stopped for coding/calibrations; idling for live telemetry).
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).
@@ -193,7 +193,7 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 > Because this is an independent open-source (`GNU GPL-3.0`) Windows release pending **SignPath Foundation** EV code signing, Chrome may show *"Uncommon download"* or Windows SmartScreen may show *"Windows protected your PC"*. After verifying integrity below, click **More info → Run anyway** (never disable antivirus software).
 > - **Verify SHA-256 checksum (PowerShell):**
 >   ```powershell
->   Get-FileHash .\Suzuki_PassThru_Pro_v2.28.10_Beta.zip -Algorithm SHA256
+>   Get-FileHash .\Suzuki_PassThru_Pro_v2.28.11_Beta.zip -Algorithm SHA256
 >   Get-FileHash .\suzuki_diag_server.exe -Algorithm SHA256
 >   ```
 >   Compare against the checksums in the [latest release notes](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest) or `SHA256SUMS.txt`.
@@ -211,7 +211,7 @@ build_diag.cmd
 suzuki_diag_server.exe --check-identity
 ```
 
-`build_diag.cmd` embeds `index.html`, `suzuki_diag_server.ico`, version resources (`suzuki_diag_server.rc`), and all generated headers into a single standalone 32-bit `/MD` `/O2 /LTCG` executable (`suzuki_diag_server.exe`). `--check-identity` runs offline regression tests (database lookups, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, and software ISO-TP round-trips) without opening hardware.
+`build_diag.cmd` compiles version/icon resources (`suzuki_diag_server.rc`) and all generated headers into a 32-bit `/MD` `/O2 /LTCG` executable (`suzuki_diag_server.exe`) that serves `index.html` from the same folder (no HTML/JavaScript embedded in PE `RCDATA`). `--check-identity` runs offline regression tests (database lookups, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, and software ISO-TP round-trips) without opening hardware.
 
 ---
 
