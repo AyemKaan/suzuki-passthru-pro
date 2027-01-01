@@ -17,7 +17,7 @@ Suzuki_Diyagnostik_Baslat.bat
 discovery-plan.js
 Build_and_Push_GitHub.bat
 
-# Databases & Decrypted OEM Assets
+# Optional Local Catalogs & Logs
 *.db
 *.decrypted.db
 *.sqlite
@@ -28,7 +28,7 @@ temp/
 logs/
 *.log
 
-# OEM Installer & Decompiled Proprietary Assets
+# Local Scratch & Binary Artifacts
 Extracted/
 decompiled_scripts/
 compatibility/

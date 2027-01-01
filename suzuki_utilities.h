@@ -917,7 +917,7 @@ inline ProcedureResult ExecuteDbUtility(const std::string& codeOrScript, int ove
     return ExecuteHexSequenceOnBase(baseId, std::string("Suzuki Service Utility [") + found->code + " - " + found->titleTr + "]", cmds, SequenceMode::TryFirstPositive);
 }
 
-// --- Additional Dedicated OEM Calibrations from Suzuki/Utilities/*.js ---
+// --- Additional Dedicated Vehicle Calibration Procedures ---
 
 // DSL-05.js: F9Q ECM Replacement Initialization + DSL-11.js Starter / Assembly Line Test
 inline ProcedureResult ExecuteF9QEcmReplaceAndStarterTest(bool starterTestOnly) {
