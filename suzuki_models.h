@@ -6,7 +6,15 @@
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
+#include <array>
+#if __has_include("suzuki_models.generated.h")
+#define SUZUKI_HAS_GENERATED_MODELS 1
 #include "suzuki_models.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_MODELS 0
+struct DbModelRecord { int id, baseId; const char* cid; const char* partNumber; const char* detail; };
+static const std::array<DbModelRecord, 0> kDbModels{};
+#endif
 
 std::string MatchDbModelsJson(int baseId, const std::string& cid, const std::string& partNumber) {
     std::vector<const DbModelRecord*> matches;

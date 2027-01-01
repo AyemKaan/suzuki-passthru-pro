@@ -4061,6 +4061,7 @@ int main(int argc, char** argv)
         double computed=0;
         if(!EvaluateDbExpression("$HB 256 * $LB +",{{"HB",1},{"LB",2}},computed)||computed!=258)return 17;
         if(EvaluateDbExpression("1 0 /",{},computed)||EvaluateDbExpression("$missing",{},computed)||EvaluateDbExpression("1 +",{},computed))return 18;
+#if SUZUKI_HAS_GENERATED_COMPUTED
         std::vector<unsigned char> capture(149,0);capture[148]=1;capture[147]=2;
         if(!DecodeDbComputed(6819,{{"31001AE5FF",capture}},computed)||computed!=258)return 19;
         if(DecodeDbComputed(6819,{{"31001AE5FF",{1,2}}},computed))return 20;
@@ -4070,11 +4071,14 @@ int main(int argc, char** argv)
         }
         if(!DecodeDbComputed(1330,multi,computed)||computed!=-97)return 22;
         if(ParseCapturedPayloads("1123=01\n1123=02",multi))return 23;
+#endif
         std::vector<DTCEntry> entries;ModuleScanResult dtcResult;
         ParseUdsDtcList19({0x59,0x02,0xFF,1,2,3},"ECM",entries,dtcResult);
         if(dtcResult.dtcCount!=-1||!entries.empty())return 24;
-        static_assert(sizeof(kDbUtilities) / sizeof(kDbUtilities[0]) >= 500 && sizeof(kDbActiveTests) / sizeof(kDbActiveTests[0]) >= 600, "DB utility or active test table incomplete");
+#if SUZUKI_HAS_GENERATED_UTILITIES && SUZUKI_HAS_GENERATED_ACTIVE_TESTS
+        static_assert(std::size(kDbUtilities) >= 500 && std::size(kDbActiveTests) >= 600, "DB utility or active test table incomplete");
         if (BuildDbCatalogJson(93, "").find("DSL-01") == std::string::npos) return 27;
+#endif
         // Audit regression guards: unidentified mode gating, K-Line DTC rejection, SAS post-verify, Immo payload validators
         g_identityMatch = IdentityMatch{};
         if (IsServiceSupportedForProfile("sas", "auto") || !IsServiceSupportedForProfile("clear", "auto")) return 28;
@@ -4134,7 +4138,14 @@ int main(int argc, char** argv)
         }
         std::string targetErr;
         g_activeProfileId = "suzuki_can";
+#if SUZUKI_HAS_GENERATED_IDENTITY
         g_identityMatch = MatchDbIdentifiers(41, "33920-65J0", "");
+#else
+        g_identityMatch = IdentityMatch{};
+        g_identityMatch.baseId = 41;
+        g_identityMatch.cid = "33920-65J0";
+        g_identityMatch.generic = false;
+#endif
         if (ResolveDbTargetBase("169", 0, targetErr) != 0 ||
             ResolveDbTargetBase("41,169", 0, targetErr) != 41) {
             g_identityMatch = IdentityMatch{};

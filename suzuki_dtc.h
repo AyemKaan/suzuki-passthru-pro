@@ -6,7 +6,17 @@
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
+#include <array>
+#if __has_include("suzuki_dtc.generated.h")
+#define SUZUKI_HAS_GENERATED_DTC 1
 #include "suzuki_dtc.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_DTC 0
+struct DbDtcDefinition { int id; const char* code; const char* tr; const char* en; };
+struct DbDtcLink { int variantId, dtcId; };
+static const std::array<DbDtcDefinition, 0> kDbDtcDefinitions{};
+static const std::array<DbDtcLink, 0> kDbDtcLinks{};
+#endif
 
 inline bool LookupDbDtcText(int variantId, const std::string& code, std::string& trOut, std::string& enOut) {
     trOut.clear();

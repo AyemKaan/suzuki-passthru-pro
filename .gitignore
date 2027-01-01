@@ -22,6 +22,7 @@ Build_and_Push_GitHub.bat
 *.decrypted.db
 *.sqlite
 *.sqlite3
+suzuki_*.generated.h
 raw_data/
 temp/
 logs/

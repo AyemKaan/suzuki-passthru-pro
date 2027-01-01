@@ -6,8 +6,40 @@
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
+#include <array>
+#include <iterator>
+#if __has_include("suzuki_utilities.generated.h")
+#define SUZUKI_HAS_GENERATED_UTILITIES 1
 #include "suzuki_utilities.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_UTILITIES 0
+struct DbUtilityRecord {
+    const char* script;
+    const char* code;
+    const char* titleTr;
+    const char* titleEn;
+    const char* basesCsv;
+    const char* primaryHex;
+    const char* allHex;
+};
+static const std::array<DbUtilityRecord, 0> kDbUtilities{};
+#endif
+#if __has_include("suzuki_active_tests.generated.h")
+#define SUZUKI_HAS_GENERATED_ACTIVE_TESTS 1
 #include "suzuki_active_tests.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_ACTIVE_TESTS 0
+struct DbActiveTestRecord {
+    const char* testName;
+    const char* titleTr;
+    const char* titleEn;
+    const char* basesCsv;
+    const char* startHex;
+    const char* altHex;
+    const char* stopHex;
+};
+static const std::array<DbActiveTestRecord, 0> kDbActiveTests{};
+#endif
 
 extern std::string g_cachedVin;
 extern std::string g_activeProfileId;
@@ -65,8 +97,8 @@ inline std::string ToLowerAscii(std::string s) {
 
 inline std::string BuildDbCatalogJson(int filterBaseId, const std::string& query) {
     std::string q = ToLowerAscii(query);
-    constexpr size_t totalUtils = sizeof(kDbUtilities) / sizeof(kDbUtilities[0]);
-    constexpr size_t totalActs = sizeof(kDbActiveTests) / sizeof(kDbActiveTests[0]);
+    const size_t totalUtils = std::size(kDbUtilities);
+    const size_t totalActs = std::size(kDbActiveTests);
 
     std::ostringstream ss;
     ss << "{\"ok\":true"

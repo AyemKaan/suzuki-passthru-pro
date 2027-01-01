@@ -6,7 +6,19 @@
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
+#include <array>
+#if __has_include("suzuki_computed.generated.h")
+#define SUZUKI_HAS_GENERATED_COMPUTED 1
 #include "suzuki_computed.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_COMPUTED 0
+struct DbComputedField { int paramId; const char* lid; int offset, width; unsigned long mask; const char* variable; };
+struct DbComputedSpec { int id; const char* expression; const char* label; const char* unit; const char* serviceName; };
+struct DbComputedLink { int variantId, paramId; };
+static const std::array<DbComputedSpec, 0> kDbComputedSpecs{};
+static const std::array<DbComputedField, 0> kDbComputedFields{};
+static const std::array<DbComputedLink, 0> kDbComputedLinks{};
+#endif
 
 bool EvaluateDbExpression(const std::string& expression, const std::map<std::string,double>& variables, double& result) {
     std::istringstream input(expression);

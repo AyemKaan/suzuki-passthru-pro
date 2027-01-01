@@ -80,7 +80,7 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 
 **Suzuki PassThru Pro** is a portable, single-file Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
 
-- **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon (`suzuki_diag_server.ico`), and embedded diagnostic header catalogs built directly inside PE `RCDATA` (linked against the standard Windows Universal CRT `/MD`). The release `.zip` contains only 3 files (`suzuki_diag_server.exe`, `README.md`, `LICENSE`) with no loose `index.html` script file.
+- **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon (`suzuki_diag_server.ico`), and core diagnostic engine built directly inside PE `RCDATA` (linked against the standard Windows Universal CRT `/MD`). The release `.zip` contains only 3 files (`suzuki_diag_server.exe`, `README.md`, `LICENSE`) with no loose `index.html` script file.
 - **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching across **15 languages** (`EN · TR · DE · NL · FR · ES · IT · SV · PL · PT · ZH · RU · JA · KO · AR`, including RTL layout for Arabic).
 - **Multi-Protocol Engine:** Supports **ISO 15765-4 CAN (500 kbps)**, **ISO 14230-4 K-Line Pin 7 (Fast Init @ 10,400 baud)**, and **ISO 14229 UDS**, plus a built-in software **ISO 15765-2 (ISO-TP)** stack for `PCANBasic.dll`.
 
@@ -140,22 +140,12 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 
 ---
 
-## Embedded Diagnostic Database Coverage
+## 100% Open-Source Catalog Architecture
 
-Counts below match the compiled `suzuki_*.generated.h` headers shipped in this repository:
+This public repository distributes **zero third-party OEM database files** (`suzuki_*.generated.h` headers have been removed from the repository and added to `.gitignore`).
 
-| Database Asset | Source Header | Embedded Record Count | Notes |
-| :--- | :--- | ---: | :--- |
-| **Diagnostic Trouble Codes (DTC)** | `suzuki_dtc.generated.h` | **18,246** | Bilingual EN/TR fault definitions |
-| **ECU Identification Rules** | `suzuki_identity.generated.h` | **4,053** | Used for 1-click auto-detection & variant matching |
-| **Vehicle / Model Variants** | `suzuki_models.generated.h` | **1,633** | Model filtering & architecture attributes |
-| **Live Telemetry Parameters** | `suzuki_live.generated.h` | **6,332** | Services `21` / `22` scaling definitions |
-| **Computed Live Formulas** | `suzuki_computed.generated.h` | **71** | Derived multi-field diagnostic expressions |
-| **Active / Actuator Tests** | `suzuki_active_tests.generated.h` | **631** | Searchable catalog & basic command candidates |
-| **OEM Service Utilities** | `suzuki_utilities.generated.h` | **570** | Plus **27** quick calibration cards & **21** BCM features |
-
-> [!NOTE]
-> **Data Provenance & License Scope (`suzuki_*.generated.h`):** These generated lookup tables were originally derived from an SDT-II / NGDS2 diagnostic database export. **GNU GPL-3.0 applies strictly to the original source code** authored in this repository (`suzuki_diag_server.cpp`, `index.html`, helper headers, build scripts, and documentation). The author does not claim copyright over third-party OEM descriptions or catalog data, and GPL-3.0 does not grant a license over that third-party data. A future release plans to decouple these tables into an optional, user-supplied external catalog file.
+- **Core Diagnostics Work Out of the Box:** Multi-ECU CAN/K-Line scanning, DTC read/clear (with standard OBD-II fallback), core live telemetry, 27 service & calibration procedures, Injector IMA read/write, VIN read/write, Tab 4 direct K-Line terminal / ECM ID read, and Tab 5's 21 BCM Hidden Features & Immobilizer tools are all original GPL-3.0 code and run with no external database required.
+- **Optional Compile-Time Catalog Headers (`__has_include`):** All wrapper headers (`suzuki_dtc.h`, `suzuki_identity.h`, `suzuki_models.h`, `suzuki_live.h`, `suzuki_computed.h`, `suzuki_utilities.h`) use C++17 `__has_include("suzuki_*.generated.h")` with empty `std::array` fallbacks. If a user supplies their own local `suzuki_*.generated.h` lookup tables before compiling with `build_diag.cmd`, they are automatically included at build time and remain ignored by `.gitignore`.
 
 ---
 
@@ -214,7 +204,7 @@ build_diag.cmd
 suzuki_diag_server.exe --check-identity
 ```
 
-`build_diag.cmd` embeds `index.html`, `suzuki_diag_server.ico`, version resources (`suzuki_diag_server.rc`), and all generated headers into a single standalone 32-bit `/MD` `/O2` executable (`suzuki_diag_server.exe`). `--check-identity` runs offline regression tests (database lookups, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, and software ISO-TP round-trips) without opening hardware.
+`build_diag.cmd` embeds `index.html`, `suzuki_diag_server.ico`, and version resources (`suzuki_diag_server.rc`) into a single standalone 32-bit `/MD` `/O2` executable (`suzuki_diag_server.exe`), automatically including any optional local `suzuki_*.generated.h` headers via C++17 `__has_include` if present. `--check-identity` runs offline regression tests (protocol guards, BCM `21 08` decoding, PCAN `Ch1/Ch2/Ch8` virtual paths, software ISO-TP round-trips, and optional DB checks when local headers exist) without opening hardware.
 
 ---
 
@@ -224,7 +214,7 @@ Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0`). R
 
 **Additional Attribution Term (GPL-3.0 Section 7(b)):** In accordance with Section 7(b) of the GNU GPL-3.0, all redistributions and modified versions must preserve the reasonable legal notices and author attributions (`Ayem Kaan Yildirim`, `https://kaanyildirim.com`, and `https://github.com/AyemKaan/suzuki-passthru-pro`) in source files and in the Appropriate Legal Notices displayed by the web UI and console output.
 
-**Scope & Third-Party Catalog Data (`suzuki_*.generated.h`):** The GNU GPL-3.0 license applies strictly to original code, UI, scripts, and documentation authored in this repository (`suzuki_diag_server.cpp`, `index.html`, helper headers, build scripts, and docs). The generated lookup headers (`suzuki_*.generated.h`) were originally derived from an SDT-II / NGDS2 diagnostic database export. The author does not claim copyright over third-party OEM descriptions or catalog data, nor does GPL-3.0 grant rights over that data. In a future release, these third-party catalog tables are planned to be decoupled into an optional, user-supplied external file.
+**Public Repository License Purity:** This entire public repository consists solely of original source code, UI, build scripts, and documentation licensed under **GNU GPL-3.0** (`suzuki_*.generated.h` third-party database headers are not distributed in this repository and are excluded via `.gitignore`).
 
 ---
 

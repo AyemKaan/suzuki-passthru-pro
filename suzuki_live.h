@@ -6,7 +6,20 @@
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
 #pragma once
+#include <array>
+#if __has_include("suzuki_live.generated.h")
+#define SUZUKI_HAS_GENERATED_LIVE 1
 #include "suzuki_live.generated.h"
+#else
+#define SUZUKI_HAS_GENERATED_LIVE 0
+struct DbConversion { double minimum, maximum, multiplier, constant; };
+struct DbLiveSpec { int id, lid, offset, width; unsigned long mask; const char* label; const char* unit; int conversionCount; DbConversion conversions[32]; const char* dataType; const char* outputs; };
+struct DbLiveLink { int variantId, paramId; };
+struct DbSupportRule { int variantId, paramId; const char* action; const char* tx; const char* mask; const char* pattern; };
+static const std::array<DbLiveSpec, 0> kDbLiveSpecs{};
+static const std::array<DbLiveLink, 0> kDbLiveLinks{};
+static const std::array<DbSupportRule, 0> kDbSupportRules{};
+#endif
 #include "suzuki_support.h"
 #include "suzuki_computed.h"
 
