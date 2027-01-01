@@ -17,8 +17,9 @@ This policy covers official Windows binary releases built from the public reposi
 
 1. All signed binaries are built exclusively from publicly visible source code on **GitHub-hosted `windows-latest` runners** via [`.github/workflows/release-sign.yml`](.github/workflows/release-sign.yml).
 2. Automated offline self-tests (`suzuki_diag_server.exe --check-identity`) must pass before an unsigned artifact is submitted for signing.
-3. No local or third-party prebuilt binaries are submitted to SignPath.
-4. Release signing requests are approved explicitly by the project maintainer on SignPath.io.
+3. GitHub Actions attaches cryptographically verifiable **GitHub Build Provenance Attestations** (`actions/attest-build-provenance@v2`) and `SHA256SUMS.txt` to CI release artifacts (`suzuki_diag_server.exe` and `Suzuki_PassThru_Pro_<tag>.zip`).
+4. No local or third-party prebuilt binaries are submitted to SignPath.
+5. Release signing requests are approved explicitly by the project maintainer on SignPath.io.
 
 ## Privacy Policy
 
@@ -26,8 +27,16 @@ This program runs exclusively on `127.0.0.1` (localhost) to communicate with loc
 
 ## Verification
 
-You can verify the digital signature of any released executable in PowerShell:
+You can verify the digital signature, SHA-256 hash, and GitHub CI build provenance of any released artifact:
 
 ```powershell
+# SHA-256 integrity
+Get-FileHash .\Suzuki_PassThru_Pro_<tag>.zip -Algorithm SHA256
+Get-FileHash .\suzuki_diag_server.exe -Algorithm SHA256
+
+# GitHub Build Provenance Attestation (CI releases)
+gh attestation verify .\Suzuki_PassThru_Pro_<tag>.zip --owner AyemKaan
+
+# Authenticode digital signature (once SignPath Foundation signing is active)
 Get-AuthenticodeSignature .\suzuki_diag_server.exe | Format-List Status, SignerCertificate
 ```
