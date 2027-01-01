@@ -8,7 +8,7 @@
 **Lead Engineer:** [Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer](https://kaanyildirim.com/)  
 **Zero External Dependencies · Native C++ Server Engine · Standalone SAE J2534 & PEAK PCAN-USB Stack**
 
-[![Release](https://img.shields.io/badge/Release-v2.28.11--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.28.12-green.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Engineer](https://img.shields.io/badge/Engineer-Ayem%20Kaan%20Yildirim-0284c7.svg)](https://kaanyildirim.com/)
 [![Website](https://img.shields.io/badge/Website-kaanyildirim.com-10b981.svg)](https://kaanyildirim.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
@@ -22,8 +22,8 @@
 ---
 
 > [!WARNING]
-> **BETA RELEASE — HARDWARE VERIFICATION NOTICE**
-> This software is currently in active **BETA** development. Not all Suzuki models, interfaces, or write routines have been physically field-tested yet.
+> **HARDWARE VERIFICATION NOTICE (`v2.28.12`)**
+> Stable release (`v2.28.12`). Core diagnostics and read/clear workflows are field-verified on real hardware; always verify battery voltage and vehicle compatibility before coding or write routines.
 > - **Physically Hardware-Verified (Suzuki Grand Vitara 1.9 DDiS `JB419D` / `F9Q` — MongoosePro JLR):**
 >   - **7 Live ECUs Scanned & Cleared (`0x54` Verified):** CAN ECM (`0x7E0`, `33920-67J20`), K-Line ABS/ESP (`0x29`, `56100-65J6*`), 4WD (`0x21`, `38885-65J0*`), BCM (`0x5A`, `36770-65J5*`), SRS Airbag (`0x59`, `38910-65J3*`), Keyless/Immobilizer (`0x5D`, `33970-67J0*`), and HVAC Climate Control (`0x99`).
 >   - **50/54 Base-93 Live Parameters (`/api/db/live`):** Real-time decoding across all 4 pages (`21 80..C1`).
@@ -178,11 +178,11 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 ## Quick Start & Download
 
 ### 1. Pre-Compiled Standalone Release
-- **Latest Release:** [Suzuki PassThru Pro v2.28.11-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+- **Latest Release:** [Suzuki PassThru Pro v2.28.12 (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 
 **Steps:**
-1. Download `Suzuki_PassThru_Pro_v2.28.11-beta.zip` and extract `suzuki_diag_server.exe` — you can place the single `.exe` anywhere (no other files are required).
+1. Download `Suzuki_PassThru_Pro_v2.28.12.zip` and extract `suzuki_diag_server.exe` — you can place the single `.exe` anywhere (no other files are required).
 2. Plug in your J2534 PassThru or PCAN-USB interface and connect it to the vehicle OBD-II port.
 3. Turn **Ignition ON** (engine stopped for coding/calibrations; idling for live telemetry).
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).
@@ -193,7 +193,7 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 > Because this is an independent open-source (`GNU GPL-3.0`) Windows release pending **SignPath Foundation** EV code signing, Chrome may show *"Uncommon download"* or Windows SmartScreen may show *"Windows protected your PC"*. After verifying integrity below, click **More info → Run anyway** (never disable antivirus software).
 > - **Verify SHA-256 checksum (PowerShell):**
 >   ```powershell
->   Get-FileHash .\Suzuki_PassThru_Pro_v2.28.11-beta.zip -Algorithm SHA256
+>   Get-FileHash .\Suzuki_PassThru_Pro_v2.28.12.zip -Algorithm SHA256
 >   Get-FileHash .\suzuki_diag_server.exe -Algorithm SHA256
 >   ```
 >   Compare against the checksums in the [latest release notes](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest) or `SHA256SUMS.txt`.
@@ -233,4 +233,4 @@ Developed and engineered by **[Ayem Kaan Yildirim](https://kaanyildirim.com/)**
 ---
 
 ## Disclaimer
-This project is an independent open-source diagnostic tool for standard SAE J2534 PassThru and PEAK PCAN-USB hardware. It is not affiliated with, sponsored by, or endorsed by Suzuki Motor Corporation. All trademarks belong to their respective owners. Provided strictly "AS IS" under BETA testing terms.
+This project is an independent open-source diagnostic tool for standard SAE J2534 PassThru and PEAK PCAN-USB hardware. It is not affiliated with, sponsored by, or endorsed by Suzuki Motor Corporation. All trademarks belong to their respective owners. Provided strictly "AS IS" under GNU GPL-3.0.

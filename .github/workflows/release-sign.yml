@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build/sign (e.g. v2.28.11-beta)"
+        description: "Release tag to build/sign (e.g. v2.28.12)"
         required: true
         type: string
 
