@@ -14,7 +14,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Protocols](https://img.shields.io/badge/Protocols-ISO%2015765%20(CAN)%20%7C%20ISO%2014230%20(K--Line)%20%7C%20ISO%2014229%20(UDS)-orange.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
 [![Hardware](https://img.shields.io/badge/Hardware-SAE%20J2534%20%7C%20PEAK%20PCAN--USB-success.svg)](https://github.com/AyemKaan/suzuki-passthru-pro#hardware-requirements--supported-interfaces)
-[![Language](https://img.shields.io/badge/Language-English%20(Default)%20%7C%20Espa%C3%B1ol%20%7C%20T%C3%BCrk%C3%A7e-blueviolet.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
+[![Language](https://img.shields.io/badge/Language-15%20Languages%20(EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20NL%20%C2%B7%20FR%20%C2%B7%20ES%20%C2%B7%20IT%20%C2%B7%20SV%20%C2%B7%20PL%20%C2%B7%20PT%20%C2%B7%20ZH%20%C2%B7%20RU%20%C2%B7%20JA%20%C2%B7%20KO%20%C2%B7%20AR)-blueviolet.svg)](https://github.com/AyemKaan/suzuki-passthru-pro)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 </div>
@@ -81,7 +81,7 @@ The 5 screenshots below illustrate the **`v2.28.07-beta`** web interface populat
 **Suzuki PassThru Pro** is a portable, single-file Windows diagnostic suite built for Suzuki vehicles using standard **SAE J2534 PassThru** adapters or **PEAK-System PCAN-USB** interfaces.
 
 - **Single-File Portable EXE:** Compiled into one self-contained 32-bit Windows executable (`suzuki_diag_server.exe`) with the full web UI (`index.html`), icon (`suzuki_diag_server.ico`), and embedded diagnostic header catalogs built directly inside PE `RCDATA` (linked against the standard Windows Universal CRT `/MD`). The release `.zip` contains only 3 files (`suzuki_diag_server.exe`, `README.md`, `LICENSE`) with no loose `index.html` script file.
-- **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching to **Español** and **Türkçe**.
+- **Embedded Web Dashboard:** Local HTTP dashboard (`http://127.0.0.1:8890`) served from inside the executable, defaulting to **English** with one-click switching across **15 languages** (`EN · TR · DE · NL · FR · ES · IT · SV · PL · PT · ZH · RU · JA · KO · AR`, including RTL layout for Arabic).
 - **Multi-Protocol Engine:** Supports **ISO 15765-4 CAN (500 kbps)**, **ISO 14230-4 K-Line Pin 7 (Fast Init @ 10,400 baud)**, and **ISO 14229 UDS**, plus a built-in software **ISO 15765-2 (ISO-TP)** stack for `PCANBasic.dll`.
 
 ---
