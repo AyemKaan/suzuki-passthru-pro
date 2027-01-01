@@ -27,7 +27,7 @@ if not defined VCVARS (
     echo [ERROR] Visual Studio C++ x86 build tools not found.
     exit /b 1
 )
-call "%VCVARS%" x64_x86
+call "%VCVARS%" x86
 if errorlevel 1 exit /b 1
 
 :build
@@ -35,6 +35,6 @@ if errorlevel 1 exit /b 1
 if exist suzuki_diag_server.pdb del /q suzuki_diag_server.pdb
 rc /nologo /fo suzuki_diag_server.res suzuki_diag_server.rc
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /O2 /GL /GF /Gy /EHsc /W4 /utf-8 /bigobj /DNDEBUG /D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR /MD suzuki_diag_server.cpp suzuki_diag_server.res /Fe:suzuki_diag_server.exe /link /MACHINE:X86 /LTCG /OPT:REF /OPT:ICF /DEBUG:NONE /DYNAMICBASE /NXCOMPAT /MANIFEST:EMBED /MANIFESTUAC:"level='asInvoker' uiAccess='false'"
+cl /nologo /std:c++17 /MD /O2 /EHsc /W3 /utf-8 /bigobj /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR suzuki_diag_server.cpp suzuki_diag_server.res /Fe:suzuki_diag_server.exe /link /MACHINE:X86 /OPT:REF /OPT:ICF /DEBUG:NONE /DYNAMICBASE /NXCOMPAT /MANIFEST:EMBED /MANIFESTUAC:"level='asInvoker' uiAccess='false'" ws2_32.lib advapi32.lib shell32.lib
 if errorlevel 1 exit /b 1
 copy /Y suzuki_diag_server.exe suzuki_diag_server.fixed.exe >nul

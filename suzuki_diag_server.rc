@@ -1,6 +1,8 @@
 #include <winver.h>
 
 101 ICON "suzuki_diag_server.ico"
+201 RCDATA "index.html"
+202 RCDATA "suzuki_diag_server.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 2,28,0,11

@@ -7,7 +7,7 @@ Free code signing for this open-source project is provided by [SignPath.io](http
 This policy covers official Windows binary releases built from the public repository [`AyemKaan/suzuki-passthru-pro`](https://github.com/AyemKaan/suzuki-passthru-pro) under the **GNU General Public License v3.0 (`GPL-3.0`)**:
 
 - **Signed artifact:** `suzuki_diag_server.exe` (32-bit Windows x86 native executable, compiled with MSVC `/MD` Universal CRT)
-- **Release package:** `Suzuki_PassThru_Pro_<tag>.zip` containing `suzuki_diag_server.exe`, `index.html`, `README.md`, `LICENSE`, and `NOTICE`
+- **Release package:** `Suzuki_PassThru_Pro_<tag>.zip` containing `suzuki_diag_server.exe`, `README.md`, and `LICENSE`
 
 ## Team Roles
 
