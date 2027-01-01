@@ -154,6 +154,9 @@ Counts below match the compiled `suzuki_*.generated.h` headers shipped in this r
 | **Active / Actuator Tests** | `suzuki_active_tests.generated.h` | **631** | Searchable catalog & basic command candidates |
 | **OEM Service Utilities** | `suzuki_utilities.generated.h` | **570** | Plus **27** quick calibration cards & **21** BCM features |
 
+> [!NOTE]
+> **Data Provenance & License Scope (`suzuki_*.generated.h`):** These generated lookup tables were originally derived from an SDT-II / NGDS2 diagnostic database export. **GNU GPL-3.0 applies strictly to the original source code** authored in this repository (`suzuki_diag_server.cpp`, `index.html`, helper headers, build scripts, and documentation). The author does not claim copyright over third-party OEM descriptions or catalog data, and GPL-3.0 does not grant a license over that third-party data. A future release plans to decouple these tables into an optional, user-supplied external catalog file.
+
 ---
 
 ## Hardware Requirements & Supported Interfaces
@@ -220,6 +223,8 @@ suzuki_diag_server.exe --check-identity
 Licensed under the **[GNU General Public License v3.0](LICENSE)** (`GPL-3.0`). Redistributions and derivative works must remain open source under the same license.
 
 **Additional Attribution Term (GPL-3.0 Section 7(b)):** In accordance with Section 7(b) of the GNU GPL-3.0, all redistributions and modified versions must preserve the reasonable legal notices and author attributions (`Ayem Kaan Yildirim`, `https://kaanyildirim.com`, and `https://github.com/AyemKaan/suzuki-passthru-pro`) in source files and in the Appropriate Legal Notices displayed by the web UI and console output.
+
+**Scope & Third-Party Catalog Data (`suzuki_*.generated.h`):** The GNU GPL-3.0 license applies strictly to original code, UI, scripts, and documentation authored in this repository (`suzuki_diag_server.cpp`, `index.html`, helper headers, build scripts, and docs). The generated lookup headers (`suzuki_*.generated.h`) were originally derived from an SDT-II / NGDS2 diagnostic database export. The author does not claim copyright over third-party OEM descriptions or catalog data, nor does GPL-3.0 grant rights over that data. In a future release, these third-party catalog tables are planned to be decoupled into an optional, user-supplied external file.
 
 ---
 

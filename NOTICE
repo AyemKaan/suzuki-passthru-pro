@@ -46,3 +46,19 @@ and any modified or derivative work based on it:
    attempting to relicense or distribute modified versions as closed-source
    or proprietary software, automatically terminates your rights under the
    license and constitutes copyright infringement.
+
+Scope & Third-Party Diagnostic Catalog Data (suzuki_*.generated.h)
+------------------------------------------------------------------
+
+The GNU GPL-3.0 license and the Section 7(b) attribution terms above apply
+strictly to the original source code, user interface, helper headers, build
+scripts, and documentation authored in this repository (e.g.,
+suzuki_diag_server.cpp, index.html, build_diag.cmd, README.md, and NOTICE).
+
+The generated lookup tables in suzuki_*.generated.h were originally derived
+from an SDT-II / NGDS2 diagnostic database export. The author does not claim
+copyright over third-party OEM descriptions or catalog data, and GNU GPL-3.0
+does not grant any license or rights over that third-party data. Downstream
+forks and redistributors should evaluate their own obligations regarding
+those generated headers. A future release plans to decouple third-party
+catalog tables into an optional, user-supplied external file.
