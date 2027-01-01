@@ -8,7 +8,7 @@
 **Lead Engineer:** [Ayem Kaan Yildirim — Automotive Systems & Energy Storage Engineer](https://kaanyildirim.com/)  
 **Zero External Dependencies · Native C++ Server Engine · Standalone SAE J2534 & PEAK PCAN-USB Stack**
 
-[![Release](https://img.shields.io/badge/Release-v2.28.09--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.28.10--BETA-blue.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 [![Engineer](https://img.shields.io/badge/Engineer-Ayem%20Kaan%20Yildirim-0284c7.svg)](https://kaanyildirim.com/)
 [![Website](https://img.shields.io/badge/Website-kaanyildirim.com-10b981.svg)](https://kaanyildirim.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x86%20%2F%20x64)-lightgrey.svg)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
@@ -178,11 +178,11 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 ## Quick Start & Download
 
 ### 1. Pre-Compiled Standalone Release
-- **Latest Release:** [Suzuki PassThru Pro v2.28.09-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
+- **Latest Release:** [Suzuki PassThru Pro v2.28.10-beta (Latest)](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest)
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 
 **Steps:**
-1. Download `suzuki_diag_server.exe` directly (or extract it from `Suzuki_PassThru_Pro_v2.28.09_Beta.zip`) — no other files are required.
+1. Download `suzuki_diag_server.exe` directly (or extract it from `Suzuki_PassThru_Pro_v2.28.10_Beta.zip`) — no other files are required.
 2. Plug in your J2534 PassThru or PCAN-USB interface and connect it to the vehicle OBD-II port.
 3. Turn **Ignition ON** (engine stopped for coding/calibrations; idling for live telemetry).
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).
@@ -214,12 +214,6 @@ Developed and engineered by **[Ayem Kaan Yildirim](https://kaanyildirim.com/)**
 *Automotive Systems & Energy Storage Engineer*  
 - **Website & Portfolio:** [https://kaanyildirim.com/](https://kaanyildirim.com/)
 - **Focus:** Embedded Automotive Diagnostics, CAN/K-Line Protocol Engineering, Battery Management Systems (BMS), and EV Energy Storage.
-
----
-
-## Code Signing Policy
-
-Free open-source code signing workflow prepared for [SignPath.io](https://signpath.io) / [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for provenance, team roles, privacy policy, and signature verification instructions (`Get-AuthenticodeSignature .\suzuki_diag_server.exe`).
 
 ---
 

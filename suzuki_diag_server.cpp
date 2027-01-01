@@ -3001,6 +3001,114 @@ static std::string ExtractJsonField(const std::string& rawReq, const std::string
 #include "suzuki_identity.h"
 
 IdentityMatch g_identityMatch;
+
+static std::string ExtractPrintableAscii(const std::vector<unsigned char>& r, size_t start) {
+    std::string out;
+    for (size_t i = start; i < r.size(); i++) {
+        unsigned char c = r[i];
+        if (c >= 0x20 && c <= 0x7E) out += static_cast<char>(c);
+    }
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+
+static std::string BuildEcmIdentResponseJson(
+    bool sessionOk,
+    const std::string& sessionMode,
+    const std::vector<unsigned char>& r2180,
+    const std::vector<unsigned char>& r1A8E,
+    const std::vector<unsigned char>& r1A8A,
+    const std::vector<unsigned char>& rF101,
+    const std::vector<unsigned char>& rF188,
+    const std::vector<unsigned char>& rF187,
+    const std::vector<unsigned char>& rF190,
+    const std::vector<unsigned char>& r0904,
+    const std::vector<unsigned char>& r0902) {
+
+    bool ok2180 = r2180.size() >= 3 && r2180[0] == 0x61 && r2180[1] == 0x80;
+    if (ok2180) {
+        return std::string("{\"session\":") + (sessionOk ? "true" : "false") +
+               ",\"sessionMode\":" + JsonString(sessionMode) +
+               ",\"ident\":" + DecodeEcmIdentJson(r2180) + "}";
+    }
+
+    bool ok1A8E = r1A8E.size() >= 3 && r1A8E[0] == 0x5A && r1A8E[1] == 0x8E;
+    bool ok1A8A = r1A8A.size() >= 3 && r1A8A[0] == 0x5A && r1A8A[1] == 0x8A;
+    bool okF101 = rF101.size() >= 4 && rF101[0] == 0x62 && rF101[1] == 0xF1 && rF101[2] == 0x01;
+    bool okF188 = rF188.size() >= 4 && rF188[0] == 0x62 && rF188[1] == 0xF1 && rF188[2] == 0x88;
+    bool okF187 = rF187.size() >= 4 && rF187[0] == 0x62 && rF187[1] == 0xF1 && rF187[2] == 0x87;
+    bool okF190 = rF190.size() >= 4 && rF190[0] == 0x62 && rF190[1] == 0xF1 && rF190[2] == 0x90;
+    bool ok0904 = r0904.size() >= 4 && r0904[0] == 0x49 && r0904[1] == 0x04;
+    bool ok0902 = r0902.size() >= 4 && r0902[0] == 0x49 && r0902[1] == 0x02;
+
+    if (!ok1A8E && !ok1A8A && !okF101 && !okF188 && !okF187 && !okF190 && !ok0904 && !ok0902) {
+        return std::string("{\"session\":") + (sessionOk ? "true" : "false") +
+               ",\"sessionMode\":" + JsonString(sessionMode) +
+               ",\"ident\":null}";
+    }
+
+    std::string protocol = "OBD2_MODE09";
+    if (okF101 || okF188 || okF187 || okF190) protocol = "CAN_UDS_22";
+    else if (ok1A8E || ok1A8A) protocol = "CAN_KWP_1A";
+
+    std::string cid, swVersion, partNumber, vin, calId;
+    if (okF101) cid = ExtractPrintableAscii(rF101, 3);
+    else if (ok1A8E) cid = ExtractPrintableAscii(r1A8E, 2);
+    if (okF188) swVersion = ExtractPrintableAscii(rF188, 3);
+    if (okF187) partNumber = ExtractPrintableAscii(rF187, 3);
+    else if (ok1A8A) partNumber = ExtractPrintableAscii(r1A8A, 2);
+    if (okF190) vin = ExtractPrintableAscii(rF190, 3);
+    else if (ok0902) vin = ExtractPrintableAscii(r0902, 3);
+    if (ok0904) calId = ExtractPrintableAscii(r0904, 3);
+
+    int matchedBaseId = 0;
+    int matchedVariantId = 0;
+    std::string matchedCid, matchedPart;
+    struct IdentProbe { int base; bool ok; const std::vector<unsigned char>* resp; };
+    IdentProbe dbProbes[] = {
+        {194, okF101, &rF101},
+        {194, okF188, &rF188},
+        {41, ok1A8E, &r1A8E},
+        {41, ok1A8A, &r1A8A}
+    };
+    for (const auto& p : dbProbes) {
+        if (!p.ok) continue;
+        IdentityMatch m = MatchDbIdentity(p.base, *p.resp);
+        if (!m.cid.empty() && matchedCid.empty()) matchedCid = m.cid;
+        if (!m.partNumber.empty() && matchedPart.empty()) matchedPart = m.partNumber;
+        if (!m.cid.empty() || !m.partNumber.empty()) {
+            IdentityMatch full = MatchDbIdentifiers(p.base, matchedCid, matchedPart);
+            matchedBaseId = p.base;
+            if (full.selectedVariantId != 0) matchedVariantId = full.selectedVariantId;
+            else if (!full.candidates.empty()) matchedVariantId = full.candidates[0]->variantId;
+            if (matchedVariantId != 0) break;
+        }
+    }
+
+    std::ostringstream o;
+    o << "{\"session\":" << (sessionOk ? "true" : "false")
+      << ",\"sessionMode\":" << JsonString(sessionMode)
+      << ",\"ident\":{\"protocol\":" << JsonString(protocol);
+    if (!cid.empty()) o << ",\"cid\":" << JsonString(cid);
+    if (!swVersion.empty()) o << ",\"swVersion\":" << JsonString(swVersion);
+    if (!partNumber.empty()) o << ",\"partNumber\":" << JsonString(partNumber);
+    if (!vin.empty()) o << ",\"vin\":" << JsonString(vin);
+    if (!calId.empty()) o << ",\"calId\":" << JsonString(calId);
+    if (matchedBaseId > 0) o << ",\"matchedBaseId\":" << matchedBaseId;
+    if (matchedVariantId > 0) o << ",\"matchedVariantId\":" << matchedVariantId;
+    if (!matchedCid.empty()) o << ",\"matchedCid\":" << JsonString(matchedCid);
+    if (!matchedPart.empty()) o << ",\"matchedPartNumber\":" << JsonString(matchedPart);
+    if (ok1A8E) o << ",\"raw1A8E\":" << JsonString(HexBytes(r1A8E));
+    if (ok1A8A) o << ",\"raw1A8A\":" << JsonString(HexBytes(r1A8A));
+    if (okF101) o << ",\"raw22F101\":" << JsonString(HexBytes(rF101));
+    if (okF188) o << ",\"raw22F188\":" << JsonString(HexBytes(rF188));
+    if (okF187) o << ",\"raw22F187\":" << JsonString(HexBytes(rF187));
+    if (okF190) o << ",\"raw22F190\":" << JsonString(HexBytes(rF190));
+    if (ok0904) o << ",\"raw0904\":" << JsonString(HexBytes(r0904));
+    if (ok0902) o << ",\"raw0902\":" << JsonString(HexBytes(r0902));
+    o << "}}";
+    return o.str();
+}
 #include "suzuki_live.h"
 #include "suzuki_computed.h"
 #include "suzuki_capture.h"
@@ -3582,11 +3690,38 @@ void HandleClient(SOCKET clientSock) {
         body = ss.str();
     }
     else if (method == "GET" && path == "/api/ecm/ident") {
-        std::vector<std::vector<unsigned char>> resps;
-        SendBatch(g_diag, 0x7E0, 0x7E8, {{0x10, 0xC0}, {0x21, 0x80}}, resps, 400);
-        bool session = resps.size() > 0 && resps[0].size() >= 2 && resps[0][0] == 0x50;
-        body = std::string("{\"session\":") + (session ? "true" : "false") +
-               ",\"ident\":" + DecodeEcmIdentJson(resps.size() > 1 ? resps[1] : std::vector<unsigned char>{}) + "}";
+        CanChannelScope scope(g_diag, 0x7E0, 0x7E8);
+        bool session = false;
+        std::string sessionMode = "direct";
+        std::vector<unsigned char> rSess, r2180, r1A8E, r1A8A, rF101, rF188, rF187, rF190, r0904, r0902;
+        if (scope.open) {
+            if (scope.Transact({0x10, 0xC0}, rSess, 250) && rSess.size() >= 2 && rSess[0] == 0x50) {
+                session = true; sessionMode = "10 C0";
+            } else if (scope.Transact({0x10, 0x03}, rSess, 250) && rSess.size() >= 2 && rSess[0] == 0x50) {
+                session = true; sessionMode = "10 03";
+            } else if (scope.Transact({0x10, 0x81}, rSess, 250) && rSess.size() >= 2 && rSess[0] == 0x50) {
+                session = true; sessionMode = "10 81";
+            }
+            scope.Transact({0x21, 0x80}, r2180, 250);
+            scope.Transact({0x1A, 0x8E}, r1A8E, 250);
+            scope.Transact({0x1A, 0x8A}, r1A8A, 250);
+            scope.Transact({0x22, 0xF1, 0x01}, rF101, 250);
+            scope.Transact({0x22, 0xF1, 0x88}, rF188, 250);
+            scope.Transact({0x22, 0xF1, 0x87}, rF187, 250);
+            scope.Transact({0x22, 0xF1, 0x90}, rF190, 250);
+            bool anyPrimary =
+                (r2180.size() >= 3 && r2180[0] == 0x61 && r2180[1] == 0x80) ||
+                (r1A8E.size() >= 3 && r1A8E[0] == 0x5A && r1A8E[1] == 0x8E) ||
+                (r1A8A.size() >= 3 && r1A8A[0] == 0x5A && r1A8A[1] == 0x8A) ||
+                (rF101.size() >= 4 && rF101[0] == 0x62 && rF101[1] == 0xF1 && rF101[2] == 0x01) ||
+                (rF188.size() >= 4 && rF188[0] == 0x62 && rF188[1] == 0xF1 && rF188[2] == 0x88) ||
+                (rF187.size() >= 4 && rF187[0] == 0x62 && rF187[1] == 0xF1 && rF187[2] == 0x87);
+            if (!anyPrimary) {
+                scope.Transact({0x09, 0x04}, r0904, 250);
+                scope.Transact({0x09, 0x02}, r0902, 250);
+            }
+        }
+        body = BuildEcmIdentResponseJson(session, sessionMode, r2180, r1A8E, r1A8A, rF101, rF188, rF187, rF190, r0904, r0902);
     }
     else if (method == "POST" && path == "/api/ecm/discover") {
         std::vector<std::vector<unsigned char>> reqs = {{0x10, 0xC0}};
@@ -4096,6 +4231,53 @@ int main(int argc, char** argv)
             !hasZcUnsup("HF-AUTOLOCK") || !hasZcUnsup("HF-MIRROR") || !hasZcUnsup("HF-FOLLOWHOME")) {
             return 52;
         }
+        // Regression test: Tab 4 BuildEcmIdentResponseJson (UDS direct, KWP 1A, OBD-II 09 04, empty)
+        {
+            std::vector<unsigned char> empty;
+            std::vector<unsigned char> rF101 = {0x62, 0xF1, 0x01, '3','3','9','2','0','-','6','8','R','0','0'};
+            std::vector<unsigned char> rF188 = {0x62, 0xF1, 0x88, '6','8','R','0','0','0','1'};
+            std::string udsJson = BuildEcmIdentResponseJson(false, "direct", empty, empty, empty, rF101, rF188, empty, empty, empty, empty);
+            if (udsJson.find("\"session\":false") == std::string::npos ||
+                udsJson.find("\"CAN_UDS_22\"") == std::string::npos ||
+                udsJson.find("33920-68R00") == std::string::npos ||
+                udsJson.find("68R0001") == std::string::npos) {
+                return 53;
+            }
+            std::vector<unsigned char> r1A8E = {0x5A, 0x8E, '3','3','9','2','0','-','5','7','L','0','0'};
+            std::vector<unsigned char> r1A8A = {0x5A, 0x8A, '3','3','9','2','0','-','5','7','L','0'};
+            std::string kwpJson = BuildEcmIdentResponseJson(false, "direct", empty, r1A8E, r1A8A, empty, empty, empty, empty, empty, empty);
+            if (kwpJson.find("\"CAN_KWP_1A\"") == std::string::npos ||
+                kwpJson.find("33920-57L00") == std::string::npos) {
+                return 53;
+            }
+            std::vector<unsigned char> r0904 = {0x49, 0x04, 0x01, '3','3','9','2','0','6','8','R','0','0','0','0','0'};
+            std::string obdJson = BuildEcmIdentResponseJson(false, "direct", empty, empty, empty, empty, empty, empty, empty, r0904, empty);
+            if (obdJson.find("\"OBD2_MODE09\"") == std::string::npos ||
+                obdJson.find("3392068R00000") == std::string::npos) {
+                return 53;
+            }
+            std::string nullJson = BuildEcmIdentResponseJson(false, "direct", empty, empty, empty, empty, empty, empty, empty, empty, empty);
+            if (nullJson.find("\"ident\":null") == std::string::npos) {
+                return 53;
+            }
+        }
+        // Regression test: 2022 Suzuki Swift Sport ZC33S (K14C) 102-byte CAN BCM 21 08 payload parses safely
+        std::vector<unsigned char> zc33sBcm = {
+            0x61, 0x08, 0x44, 0x9C, 0x64, 0xFF, 0xD7, 0x4A, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00,
+            0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xC4, 0xD0, 0xFF, 0xFF,
+            0x33, 0xFF, 0x01, 0xFF, 0xFF, 0x01, 0x00, 0x01, 0x07, 0x60, 0x00, 0x00,
+            0x00, 0x06, 0x2A, 0x87, 0x00, 0x00, 0x10, 0xFF, 0x61, 0xFF, 0x30, 0x3F,
+            0x39, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+        };
+        if (zc33sBcm.size() != 102) return 54;
+        std::map<std::string, int> zc33sStates;
+        std::vector<std::string> zc33sUnsup;
+        DecodeBcm2108State(zc33sBcm, zc33sStates, zc33sUnsup);
+        if (zc33sStates.empty()) return 54;
         // Regression test: PCAN virtual path parser (Ch1/Ch2/Ch8) & software ISO-TP SF/MF (including seq wrap) round-trip
         TPCANHandle parsedPcanCh = 0;
         std::string parsedPcanPath;
