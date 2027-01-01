@@ -182,7 +182,7 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 - **All Versions:** [GitHub Releases](https://github.com/AyemKaan/suzuki-passthru-pro/releases)
 
 **Steps:**
-1. Download `suzuki_diag_server.exe` directly (or extract it from `Suzuki_PassThru_Pro_v2.28.10_Beta.zip`) — no other files are required.
+1. Download `Suzuki_PassThru_Pro_v2.28.10_Beta.zip` and extract `suzuki_diag_server.exe` — you can place the single `.exe` anywhere (no other files are required).
 2. Plug in your J2534 PassThru or PCAN-USB interface and connect it to the vehicle OBD-II port.
 3. Turn **Ignition ON** (engine stopped for coding/calibrations; idling for live telemetry).
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).

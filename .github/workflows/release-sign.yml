@@ -101,6 +101,5 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           files: |
-            ./dist/suzuki_diag_server.exe
             ./dist/Suzuki_PassThru_Pro_${{ steps.meta.outputs.tag }}.zip
             ./dist/SHA256SUMS.txt
