@@ -5,6 +5,9 @@
 // Licensed under the GNU General Public License v3.0 (see LICENSE).
 // Additional Term (GPL-3.0 Section 7(b)): Author attributions and Appropriate Legal Notices (Ayem Kaan Yildirim, kaanyildirim.com, repository URL) must be preserved in source and UI.
 
+#ifndef _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR
+#define _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <windows.h>
