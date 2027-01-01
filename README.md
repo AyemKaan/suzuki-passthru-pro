@@ -188,6 +188,21 @@ Compatible with compliant adapters registered under Windows `Software\PassThruSu
 4. Double-click `suzuki_diag_server.exe` — the UI opens automatically at `http://127.0.0.1:8890` (pass `--no-browser` for headless mode).
 5. Choose your interface from the dropdown and click **Connect**.
 
+> [!NOTE]
+> ### SmartScreen, SHA-256, Build Provenance & VirusTotal Verification
+> Because this is an independent open-source (`GNU GPL-3.0`) Windows release pending **SignPath Foundation** EV code signing, Chrome may show *"Uncommon download"* or Windows SmartScreen may show *"Windows protected your PC"*. After verifying integrity below, click **More info → Run anyway** (never disable antivirus software).
+> - **Verify SHA-256 checksum (PowerShell):**
+>   ```powershell
+>   Get-FileHash .\Suzuki_PassThru_Pro_v2.28.10_Beta.zip -Algorithm SHA256
+>   Get-FileHash .\suzuki_diag_server.exe -Algorithm SHA256
+>   ```
+>   Compare against the checksums in the [latest release notes](https://github.com/AyemKaan/suzuki-passthru-pro/releases/latest) or `SHA256SUMS.txt`.
+> - **Verify GitHub Build Provenance Attestation (upcoming CI releases):**
+>   ```powershell
+>   gh attestation verify .\Suzuki_PassThru_Pro_<tag>.zip --owner AyemKaan
+>   ```
+> - **Check on VirusTotal:** Search any release SHA-256 at `https://www.virustotal.com/gui/search/<SHA256>` (direct links are published in every release description).
+
 ### 2. Build from Source (Windows MSVC x86)
 Requires Visual Studio 2022 Build Tools (or Desktop C++ workload) with the 32-bit `x86` toolset:
 
